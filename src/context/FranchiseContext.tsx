@@ -1495,8 +1495,8 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const newOperatorAddress = driverData.operatorAddress ?? driverData.residentialAddress ?? driverData.ownerAddress ?? driverData.address ?? target?.operatorAddress;
     const newDriverAddress = driverData.driverAddress ?? target?.driverAddress;
 
-    const resolvedExpDate = driverData.expirationDate || target?.expirationDate;
-    const resolvedStatus = driverData.status ?? target?.status;
+    const resolvedExpDate = driverData.expirationDate || target?.expirationDate || '2027-01-15';
+    const resolvedStatus = driverData.status ?? target?.status ?? 'Active';
     const resolvedTouristGuide = driverData.touristGuide ?? target?.touristGuide;
     const resolvedDriverPhoto = driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto;
 

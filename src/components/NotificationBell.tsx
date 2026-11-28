@@ -30,6 +30,32 @@ export interface NotificationItem {
 }
 
 const STORAGE_KEY_SOUND = 'tabaco_trd_notification_sound_enabled';
+const STORAGE_KEY_READ_IDS = 'tabaco_trd_notification_read_ids';
+
+const loadStoredReadIds = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_READ_IDS);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        return new Set(arr);
+      }
+    }
+  } catch (err) {
+    console.debug('Failed to parse read notification IDs from storage:', err);
+  }
+  return new Set();
+};
+
+const saveReadIdsToStorage = (ids: Set<string>) => {
+  try {
+    // Keep most recent 1000 items to prevent storage bloat
+    const arr = Array.from(ids).slice(-1000);
+    localStorage.setItem(STORAGE_KEY_READ_IDS, JSON.stringify(arr));
+  } catch (err) {
+    console.debug('Failed to save read notification IDs to storage:', err);
+  }
+};
 
 /**
  * High-definition synthetic chime using the browser Web Audio API.
@@ -93,8 +119,27 @@ export const NotificationBell: React.FC = () => {
 
   const [isOpen, setIsOpen] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'passenger' | 'complaint' | 'violation'>('all');
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
+  const [readIds, setReadIds] = useState<Set<string>>(() => loadStoredReadIds());
+  const [justViewedIds, setJustViewedIds] = useState<Set<string>>(new Set());
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Helper to mark notification IDs as read and persist to localStorage
+  const markIdsAsRead = (idsToMark: string[]) => {
+    setReadIds(prev => {
+      const next = new Set(prev);
+      let changed = false;
+      idsToMark.forEach(id => {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveReadIdsToStorage(next);
+      }
+      return changed ? next : prev;
+    });
+  };
 
   // Sound preference state (enabled by default)
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
@@ -124,6 +169,7 @@ export const NotificationBell: React.FC = () => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+        setJustViewedIds(new Set());
       }
     };
     if (isOpen) {
@@ -217,7 +263,7 @@ export const NotificationBell: React.FC = () => {
     offenderCounts.forEach((info, key) => {
       if (info.count >= 2) {
         list.push({
-          id: `repeat-${key}`,
+          id: `repeat-${key}-${info.count}`,
           type: 'violation',
           title: `⚠️ Excessive Violations: ${info.driver}`,
           description: `Plate ${info.plate} has ${info.count} recorded violations/reports. Admin action advised.`,
@@ -263,21 +309,41 @@ export const NotificationBell: React.FC = () => {
   }, [notifications, filterType]);
 
   const handleMarkAllRead = () => {
-    const allIds = new Set(notifications.map(n => n.id));
-    setReadIds(allIds);
+    const allIds = notifications.map(n => n.id);
+    markIdsAsRead(allIds);
+    setJustViewedIds(new Set());
   };
 
   const handleToggleOpen = () => {
     const willOpen = !isOpen;
     setIsOpen(willOpen);
-    if (willOpen && soundEnabled && unreadCount > 0) {
-      playNotificationChime();
+    if (willOpen) {
+      if (soundEnabled && unreadCount > 0) {
+        playNotificationChime();
+      }
+      // Track which notifications were unread at the moment of opening
+      const unreadBeforeOpen = new Set<string>();
+      notifications.forEach(n => {
+        if (!readIds.has(n.id)) {
+          unreadBeforeOpen.add(n.id);
+        }
+      });
+      setJustViewedIds(unreadBeforeOpen);
+
+      // Automatically mark all current notifications as viewed/read!
+      // This immediately clears the unread badge from the bell and persists to localStorage
+      if (notifications.length > 0) {
+        markIdsAsRead(notifications.map(n => n.id));
+      }
+    } else {
+      setJustViewedIds(new Set());
     }
   };
 
   const handleNotificationClick = (item: NotificationItem) => {
-    setReadIds(prev => new Set(prev).add(item.id));
+    markIdsAsRead([item.id]);
     setIsOpen(false);
+    setJustViewedIds(new Set());
 
     if (item.type === 'passenger') {
       try {
@@ -370,6 +436,11 @@ export const NotificationBell: React.FC = () => {
               <div>
                 <h4 className="text-xs font-black tracking-tight text-white flex items-center gap-1.5">
                   <span>Notifications</span>
+                  {justViewedIds.size > 0 && (
+                    <span className="bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
+                      {justViewedIds.size} viewed
+                    </span>
+                  )}
                   {unreadCount > 0 && (
                     <span className="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
                       {unreadCount} new
@@ -404,7 +475,7 @@ export const NotificationBell: React.FC = () => {
                 )}
               </button>
 
-              {unreadCount > 0 && (
+              {(unreadCount > 0 || justViewedIds.size > 0) && (
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
@@ -458,13 +529,15 @@ export const NotificationBell: React.FC = () => {
               </div>
             ) : (
               filteredNotifications.map(item => {
-                const isRead = readIds.has(item.id);
+                const isJustViewed = justViewedIds.has(item.id);
+                const isUnread = !readIds.has(item.id);
                 return (
                   <div
                     key={item.id}
                     onClick={() => handleNotificationClick(item)}
-                    className={`p-3 transition-colors cursor-pointer flex items-start space-x-3 hover:bg-slate-50 ${!isRead ? 'bg-emerald-50/40' : 'bg-white'
-                      }`}
+                    className={`p-3 transition-colors cursor-pointer flex items-start space-x-3 hover:bg-slate-50 ${
+                      isUnread || isJustViewed ? 'bg-emerald-50/50' : 'bg-white'
+                    }`}
                   >
                     {/* Icon based on notification type */}
                     <div className="shrink-0 mt-0.5">
@@ -503,8 +576,18 @@ export const NotificationBell: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-400 shrink-0 font-medium">
-                          {item.date}
+                        <span className="text-[10px] text-slate-400 shrink-0 font-medium flex items-center gap-1.5">
+                          {isJustViewed && (
+                            <span className="bg-emerald-100 text-emerald-800 text-[9px] font-bold px-1.5 py-0.2 rounded-full border border-emerald-300">
+                              Viewed
+                            </span>
+                          )}
+                          {isUnread && (
+                            <span className="bg-rose-100 text-rose-700 text-[9px] font-bold px-1.5 py-0.2 rounded-full border border-rose-300">
+                              New
+                            </span>
+                          )}
+                          <span>{item.date}</span>
                         </span>
                       </div>
 
