@@ -1,15 +1,16 @@
 -- ==============================================================================
--- TABACO CITY TRD PORTAL - COMPLETE OFFICIAL MASTER DATABASE SCHEMA (2026)
+-- TABACO CITY TRD PORTAL - CLEAN MASTER DATABASE SCHEMA (ZERO DUMMY DATA)
 -- Transportation Regulation Division (TRD) - City Government of Tabaco, Albay
 -- Fully Integrated & Synchronized for:
 --   1. Admin Management Portal (fms-admin / franchise_management_system_admin)
 --   2. Mobile Web Verifier (mobile-verifier / franchise_management_system_1)
 --
--- Supabase Project URL: https://ynyjkwcjjfswcfzwgumv.supabase.co
+-- Supabase SQL Editor:
+-- https://supabase.com/dashboard/project/ynyjkwcjjfswcfzwgumv/sql
 --
--- How to apply:
--- 1. Open your Supabase Dashboard: https://supabase.com/dashboard/project/ynyjkwcjjfswcfzwgumv/sql
--- 2. Paste this entire script into a New Query and click "Run".
+-- This script contains 100% pure schema definitions (tables, columns, indexes,
+-- RLS policies, realtime subscriptions, and storage buckets).
+-- ALL DUMMY / SEED / SAMPLE DATA HAS BEEN COMPLETELY REMOVED.
 -- ==============================================================================
 
 -- Enable UUID & Crypto Extensions
@@ -20,7 +21,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- 1. AUTHENTICATION & ACCESS CONTROL
 -- ==============================================================================
 
--- 1.1 Administrator Accounts (Admin Portal Sign-In & Multi-admin System)
+-- 1.1 Administrator Accounts Table (Admin Portal Sign-In & Multi-admin System)
 CREATE TABLE IF NOT EXISTS public.admin_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     admin_id VARCHAR(50) NOT NULL UNIQUE,
@@ -32,19 +33,7 @@ CREATE TABLE IF NOT EXISTS public.admin_accounts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
 );
 
--- Seed initial TRD Administrators (Super Admin & Staff)
-INSERT INTO public.admin_accounts (admin_id, name, email, role, department, password)
-VALUES 
-    ('ADM-2026-001', 'Loren Bacelonia', 'lorenbacelonia@gmail.com', 'Super Admin', 'Transportation Regulation Division', '2005'),
-    ('ADM-2026-002', 'Maria Santos', 'licensing@tabaco.gov.ph', 'Staff', 'Franchise & Permits Section', 'admin'),
-    ('admin', 'TRD Chief Administrator', 'admin@franchise.gov.ph', 'Super Admin', 'Transportation Regulation Division', 'admin')
-ON CONFLICT (admin_id) DO UPDATE 
-SET password = EXCLUDED.password,
-    name = EXCLUDED.name,
-    email = EXCLUDED.email,
-    role = EXCLUDED.role;
-
--- 1.2 Mobile Web Traffic Enforcers Account Table (Exclusively Issued by Admin)
+-- 1.2 Mobile Web Traffic Enforcers Account Table (Admin-Issued Enforcers)
 CREATE TABLE IF NOT EXISTS public.account_enforcer_mobile (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     username VARCHAR(100) NOT NULL UNIQUE, -- Badge Number (e.g., ENF-2026-001)
@@ -58,22 +47,6 @@ CREATE TABLE IF NOT EXISTS public.account_enforcer_mobile (
 ALTER TABLE IF EXISTS public.account_enforcer_mobile 
     ADD COLUMN IF NOT EXISTS email VARCHAR(150),
     ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE;
-
--- Seed and upsert official Traffic Enforcer Accounts
-INSERT INTO public.account_enforcer_mobile (username, fullname, email, email_verified, password)
-VALUES
-    ('ENF-2026-001', 'Officer Jaime Ramos [jaime.ramos@gmail.com] (Poblacion District) {0917-111-2233}', 'jaime.ramos@gmail.com', true, 'enforcer123'),
-    ('ENF-2026-002', 'Officer Ronald Santos [ronald.santos@gmail.com] (San Carlos & Terminal) {0918-222-3344}', 'ronald.santos@gmail.com', true, 'enforcer123'),
-    ('ENF-2026-003', 'Officer Mark Anthony Lopez [mark.lopez@gmail.com] (Public Market & Port Area) {0920-333-4455}', 'mark.lopez@gmail.com', true, 'enforcer123'),
-    ('ENF-2026-101', 'Officer Roberto Gomez [roberto.gomez@tabaco.gov.ph] (Poblacion / Centro District) {09171234567}', 'roberto.gomez@tabaco.gov.ph', true, 'enforcer123'),
-    ('ENF-2026-102', 'Officer Manuel Reyes [manuel.reyes@tabaco.gov.ph] (Tabaco Port & Ferry Terminal) {09289876543}', 'manuel.reyes@tabaco.gov.ph', true, 'enforcer123'),
-    ('enforcer', 'Officer Juan Dela Cruz [enforcer@trd.tabacocity.gov.ph] (HQ Special Operations)', 'enforcer@trd.tabacocity.gov.ph', true, 'enforcer123'),
-    ('andrie', 'Andrie Barasona [andrie@trd.tabacocity.gov.ph] (Mobile Patrol Division)', 'andrie@trd.tabacocity.gov.ph', true, 'andrie123')
-ON CONFLICT (username) DO UPDATE 
-SET fullname = EXCLUDED.fullname,
-    email = EXCLUDED.email,
-    email_verified = EXCLUDED.email_verified,
-    password = EXCLUDED.password;
 
 -- 1.3 Mobile Web Passenger Accounts Table (Citizen Portal)
 CREATE TABLE IF NOT EXISTS public.account_passenger_mobile (
@@ -644,7 +617,7 @@ ALTER TABLE IF EXISTS public.deletion_logs DISABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.name_change_history DISABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.admin_activity_logs DISABLE ROW LEVEL SECURITY;
 
--- Grant schema permissions to standard Supabase roles
+-- Grant broad schema permissions to standard Supabase roles
 GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
 GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
@@ -677,113 +650,7 @@ EXCEPTION WHEN OTHERS THEN
 END $$;
 
 -- ==============================================================================
--- 12. INITIAL SEED DATA FOR TESTING & IMMEDIATE OPERATION
--- ==============================================================================
-
--- 12.1 Seed Tricycle Master Record
-INSERT INTO public.franchise_records_tricycle_admin (
-    id,
-    application_no,
-    city_plate_number,
-    mtop_number,
-    vehicle_category,
-    plate_number,
-    owner_name,
-    operator_name,
-    operator_contact,
-    operator_address,
-    residential_address,
-    driver_name,
-    driver_license_no,
-    license_expiry,
-    registration_date,
-    expiration_date,
-    route_parada,
-    tourist_guide,
-    availability,
-    status,
-    standard_fare,
-    violations_count,
-    has_permanent_qr
-) VALUES (
-    'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid,
-    'APP-2026-102',
-    'T-102',
-    'T-102',
-    'Tricycle',
-    '1234-TR',
-    'Andrie B. Barosana',
-    'Andrie B. Barosana',
-    '0917-882-1920',
-    'Zone 4, Poblacion, Tabaco City',
-    'Zone 4, Poblacion, Tabaco City',
-    'Salvador B. Bacelonia',
-    'N02-18-994820',
-    '2027-11-20'::date,
-    '2023-01-15'::date,
-    '2026-12-31'::date,
-    'Sua-Igot 24 Tabaco',
-    'Yes',
-    'Available / On-Duty',
-    'Active',
-    '₱20.00 Minimum',
-    0,
-    true
-) ON CONFLICT (city_plate_number) DO NOTHING;
-
--- 12.2 Seed Pedicab Master Record
-INSERT INTO public.franchise_records_pedicab_admin (
-    id,
-    application_no,
-    city_plate_number,
-    mtop_number,
-    vehicle_category,
-    plate_number,
-    owner_name,
-    operator_name,
-    operator_contact,
-    operator_address,
-    residential_address,
-    driver_name,
-    driver_license_no,
-    license_expiry,
-    registration_date,
-    expiration_date,
-    route_parada,
-    tourist_guide,
-    availability,
-    status,
-    standard_fare,
-    violations_count,
-    has_permanent_qr
-) VALUES (
-    'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22'::uuid,
-    'APP-2026-201',
-    'P-101',
-    'P-101',
-    'Pedicab',
-    'PED-001',
-    'Eric C. Bobis',
-    'Eric C. Bobis',
-    '0929-334-1122',
-    'Market Site, Barangay 2, Tabaco City',
-    'Market Site, Barangay 2, Tabaco City',
-    'Eric C. Bobis',
-    'PED-BRGY-0012',
-    '2028-04-15'::date,
-    '2024-01-10'::date,
-    '2026-12-31'::date,
-    'Centro - Public Market',
-    'Yes',
-    'Available / On-Duty',
-    'Active',
-    '₱15.00 Minimum',
-    0,
-    true
-) ON CONFLICT (city_plate_number) DO NOTHING;
-
--- ==============================================================================
--- 13. SUPABASE STORAGE BUCKETS (EVIDENCE & DRIVER PHOTOS)
+-- 12. SUPABASE STORAGE BUCKETS (EVIDENCE & DRIVER PHOTOS)
 -- ==============================================================================
 DO $$
 BEGIN

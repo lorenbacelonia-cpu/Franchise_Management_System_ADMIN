@@ -247,6 +247,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     franchise_records: 0,
     reports: 0,
     violation_entry: 0,
+    deactivation: 0,
     system_access: 0,
     account: 0,
   });
@@ -309,7 +310,10 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setDateFilter({ preset: 'all', selectedDate: '' });
   }, []);
 
-  // Purge any stale local mock storage from previous versions
+  const CURRENT_DB_URL = ((import.meta as any).env?.VITE_SUPABASE_URL || '').trim();
+  const STORAGE_KEY_LAST_DB_URL = 'tabaco_trd_active_db_url';
+
+  // Purge any stale local mock storage from previous versions or when database URL changes
   useEffect(() => {
     try {
       localStorage.removeItem('tabaco_trd_franchises_v2');
@@ -318,8 +322,26 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       localStorage.removeItem('tabaco_trd_franchises_v4');
       localStorage.removeItem('tabaco_trd_franchises_v5');
       localStorage.removeItem('tabaco_trd_deletion_logs_v2');
+
+      const lastDbUrl = localStorage.getItem(STORAGE_KEY_LAST_DB_URL);
+      if (lastDbUrl && CURRENT_DB_URL && lastDbUrl !== CURRENT_DB_URL) {
+        console.log('🔄 Database API changed. Purging local storage cache to strictly display new database data...');
+        localStorage.removeItem(STORAGE_KEY_FRANCHISES);
+        localStorage.removeItem(STORAGE_KEY_ENFORCERS);
+        localStorage.removeItem(STORAGE_KEY_REGISTERED_ADMINS);
+        localStorage.removeItem(STORAGE_KEY_ACTIVITY_LOGS);
+        setFranchises([]);
+        setViolations([]);
+        setComplaints([]);
+        setPendingReviews([]);
+        setPassengerAccounts([]);
+        setEnforcers([]);
+      }
+      if (CURRENT_DB_URL) {
+        localStorage.setItem(STORAGE_KEY_LAST_DB_URL, CURRENT_DB_URL);
+      }
     } catch { }
-  }, []);
+  }, [CURRENT_DB_URL]);
 
   // Franchise records with local persistence + cloud sync (empty by default, strictly submitted drivers)
   const [franchises, setFranchises] = useState<FranchiseRecord[]>(() => {
@@ -1515,10 +1537,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         routeParada: driverData.routeParada ?? target.routeParada,
         cityPlateNumber: driverData.cityPlateNumber || target.cityPlateNumber,
         mtopNumber: driverData.cityPlateNumber || target.mtopNumber,
-        expirationDate: resolvedExpDate,
-        status: resolvedStatus,
-        touristGuide: resolvedTouristGuide,
-        driverPhoto: resolvedDriverPhoto,
       })
       : undefined;
 
@@ -1530,23 +1548,14 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       operator_address: newOperatorAddress,
       driver_name: newDriverName,
       driver_address: newDriverAddress,
-      driver_photo: resolvedDriverPhoto,
+      driver_photo: driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto,
       fare_matrix: driverData.fareMatrix ?? target?.fareMatrix,
       license_no: driverData.licenseNo,
       contact_number: newOperatorContact,
       residential_address: newOperatorAddress,
       availability: driverData.availability,
-      status: resolvedStatus,
+      status: driverData.status ?? target?.status,
       qr_payload: updatedQrPayload,
-      expiration_date: resolvedExpDate,
-      route_parada: driverData.routeParada ?? target?.routeParada,
-      tourist_guide: resolvedTouristGuide,
-      model_make: driverData.modelMake || driverData.makeModel || target?.modelMake,
-      color: driverData.color || target?.color,
-      receipt_number: driverData.receiptNumber || driverData.orNumber || target?.receiptNumber,
-      payment_date: driverData.paymentDate || target?.paymentDate,
-      amount_paid: driverData.amountPaid ?? target?.amountPaid,
-      vehicle_category: cat,
     }, cat);
 
     setFranchises(prev => {
@@ -1947,6 +1956,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       (unseenChanges.qr_scanner || 0) +
       (unseenChanges.driver_registry || 0) +
       (unseenChanges.reports || 0) +
+      (unseenChanges.deactivation || 0) +
       (unseenChanges.register || 0),
     register: unseenChanges.register || 0,
     renewal: expiredDriversCount,
@@ -1955,6 +1965,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     franchise_records: unseenChanges.franchise_records || 0,
     reports: unseenChanges.reports || 0,
     violation_entry: totalUnfinishedViolationsAndReports,
+    deactivation: unseenChanges.deactivation || 0,
     system_access: unseenChanges.system_access || 0,
     account: 0,
   };

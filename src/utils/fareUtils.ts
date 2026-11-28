@@ -171,12 +171,12 @@ export function setMobileVerifierBaseUrl(url: string): void {
  * and automatically displays the verified franchise record page (Pedicab / Tricycle Verified Unit).
  */
 export function buildPermanentQrPayload(f: FranchiseRecord): string {
-  const plate = f.cityPlateNumber || f.mtopNumber || 'T-102';
+  const plate = f.cityPlateNumber || f.mtopNumber || '';
   const category = f.vehicleCategory || (plate.startsWith('P-') ? 'Pedicab' : 'Tricycle');
   // Always filter out __driver_photo__ metadata item so fare calculation is always accurate
   const rawMatrix = f.fareMatrix && f.fareMatrix.length > 0 ? f.fareMatrix : getDefaultFareMatrix(category);
   const matrix = rawMatrix.filter(item => item && item.id !== '__driver_photo__' && (item as any).destination !== 'DRIVER_PHOTO');
-  const expDateStr = f.expirationDate || '2027-01-15';
+  const expDateStr = f.expirationDate || '';
   const resolvedStatus = (/suspend/i.test(f.status || '') || /suspend/i.test(f.availability || ''))
     ? 'Suspended'
     : resolveFranchiseStatus(f.status, expDateStr);
@@ -238,11 +238,11 @@ export function buildPermanentQrPayload(f: FranchiseRecord): string {
  * Builds legacy plain-text payload for reference or plain-text badge printing
  */
 export function buildLegacyTextQrPayload(f: FranchiseRecord): string {
-  const plate = f.cityPlateNumber || f.mtopNumber || 'T-102';
+  const plate = f.cityPlateNumber || f.mtopNumber || '';
   const category = f.vehicleCategory || (plate.startsWith('P-') ? 'Pedicab' : 'Tricycle');
   const matrix = f.fareMatrix && f.fareMatrix.length > 0 ? f.fareMatrix : getDefaultFareMatrix(category);
   const fareMatrixText = formatFareMatrixPayload(matrix, category);
-  const expDateStr = f.expirationDate || '2027-01-15';
+  const expDateStr = f.expirationDate || '';
   const resolvedStatus = resolveFranchiseStatus(f.status, expDateStr);
 
   const defaultBaseFare = category === 'Pedicab' ? '15.00' : '20.00';
