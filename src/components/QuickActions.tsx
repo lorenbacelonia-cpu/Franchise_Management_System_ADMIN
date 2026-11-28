@@ -9,7 +9,6 @@ import {
   UserCheck,
   Users,
   BarChart3,
-  MinusCircle,
   Bell,
   ArrowRight,
   CheckCircle2,
@@ -99,14 +98,6 @@ export const QuickActions: React.FC = () => {
         icon: BarChart3,
         iconColor: 'text-amber-500',
         badgeColor: 'bg-amber-500 text-slate-950',
-      },
-      {
-        id: 'deactivation',
-        title: 'Franchise Deactivation',
-        description: 'Deactivate and cancel unit records',
-        icon: MinusCircle,
-        iconColor: 'text-red-500',
-        badgeColor: 'bg-rose-600 text-white',
       },
     ];
 

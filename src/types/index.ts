@@ -276,7 +276,6 @@ export type ActiveModule =
   | 'franchise_records'
   | 'reports'
   | 'violation_entry'
-  | 'deactivation'
   | 'system_access'
   | 'account';
 

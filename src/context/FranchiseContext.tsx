@@ -247,7 +247,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     franchise_records: 0,
     reports: 0,
     violation_entry: 0,
-    deactivation: 0,
     system_access: 0,
     account: 0,
   });
@@ -1682,7 +1681,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     setFranchises(prev => prev.map(f => {
       const match = (f.cityPlateNumber || '').toLowerCase() === cleanPlate.toLowerCase() ||
-                    (f.mtopNumber || '').toLowerCase() === cleanPlate.toLowerCase();
+        (f.mtopNumber || '').toLowerCase() === cleanPlate.toLowerCase();
       if (!match) return f;
 
       const isSuspended = status === 'Suspended' || /suspend/i.test(status);
@@ -1925,7 +1924,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       (unseenChanges.qr_scanner || 0) +
       (unseenChanges.driver_registry || 0) +
       (unseenChanges.reports || 0) +
-      (unseenChanges.deactivation || 0) +
       (unseenChanges.register || 0),
     register: unseenChanges.register || 0,
     renewal: expiredDriversCount,
@@ -1934,7 +1932,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     franchise_records: unseenChanges.franchise_records || 0,
     reports: unseenChanges.reports || 0,
     violation_entry: totalUnfinishedViolationsAndReports,
-    deactivation: unseenChanges.deactivation || 0,
     system_access: unseenChanges.system_access || 0,
     account: 0,
   };

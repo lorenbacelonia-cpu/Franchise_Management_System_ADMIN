@@ -505,7 +505,8 @@ export async function saveFranchiseRenewalInSupabase(data: {
       updateBody.application_no = data.application_no;
     }
 
-    await fetch(`${SUPABASE_URL}/rest/v1/${records}?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+    const orMatch = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
+    await fetch(`${SUPABASE_URL}/rest/v1/${records}?${orMatch}`, {
       method: 'PATCH',
       headers: getHeaders(),
       body: JSON.stringify(updateBody)
@@ -1009,8 +1010,18 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   availability?: string;
   status?: FranchiseStatus | string;
   qr_payload?: string;
+  expiration_date?: string;
+  route_parada?: string;
+  tourist_guide?: string;
+  model_make?: string;
+  color?: string;
+  receipt_number?: string;
+  payment_date?: string;
+  amount_paid?: string | number;
+  vehicle_category?: VehicleCategory;
 }, category: VehicleCategory = 'Tricycle') {
-  const { records, qrCodes } = getTableNames(category);
+  const cat = data.vehicle_category || category;
+  const { records, qrCodes } = getTableNames(cat);
   const plate = data.city_plate_number || data.mtop_number;
 
   const updateBody: Record<string, any> = {
@@ -1021,9 +1032,19 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   const isSuspended = data.status === 'Suspended' || /suspend/i.test(data.status || '');
   if (isSuspended) {
     updateBody.availability = 'Suspended';
+    updateBody.status = 'Suspended';
   } else if (data.status !== undefined) {
     updateBody.status = data.status;
   }
+  if (data.expiration_date !== undefined) updateBody.expiration_date = data.expiration_date;
+  if (data.route_parada !== undefined) updateBody.route_parada = data.route_parada;
+  if (data.tourist_guide !== undefined) updateBody.tourist_guide = data.tourist_guide;
+  if (data.model_make !== undefined) updateBody.model_make = data.model_make;
+  if (data.color !== undefined) updateBody.color = data.color;
+  if (data.receipt_number !== undefined) updateBody.receipt_number = data.receipt_number;
+  if (data.payment_date !== undefined) updateBody.payment_date = data.payment_date;
+  if (data.amount_paid !== undefined) updateBody.amount_paid = data.amount_paid;
+
   if (data.operator_name !== undefined) updateBody.operator_name = data.operator_name;
   if (data.operator_contact !== undefined || data.contact_number !== undefined) {
     updateBody.operator_contact = data.operator_contact ?? data.contact_number;
@@ -1037,7 +1058,7 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   if (data.availability !== undefined && !isSuspended) updateBody.availability = data.availability;
 
   if (data.fare_matrix !== undefined || data.driver_photo !== undefined) {
-    let matrixToSave = data.fare_matrix ? [...data.fare_matrix] : getDefaultFareMatrix(category);
+    let matrixToSave = data.fare_matrix ? [...data.fare_matrix] : getDefaultFareMatrix(cat);
     // remove any previous photo item first
     matrixToSave = matrixToSave.filter(item => item && item.id !== '__driver_photo__' && (item as any).destination !== 'DRIVER_PHOTO');
     if (data.driver_photo) {
@@ -1089,7 +1110,7 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
 
     // 3. If still 0 rows updated, check the other vehicle category table (in case category was toggled)
     if (!updatedRows || updatedRows.length === 0) {
-      const altCategory: VehicleCategory = category === 'Pedicab' ? 'Tricycle' : 'Pedicab';
+      const altCategory: VehicleCategory = cat === 'Pedicab' ? 'Tricycle' : 'Pedicab';
       const { records: altRecords } = getTableNames(altCategory);
       const altQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)},city_plate_number.ilike.%${encodeURIComponent(plate)}%,mtop_number.ilike.%${encodeURIComponent(plate)}%)`;
       await fetch(`${SUPABASE_URL}/rest/v1/${altRecords}?${altQuery}`, {
@@ -1132,7 +1153,7 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
             city_plate_number: plate,
             mtop_number: data.mtop_number || plate,
             driver_name: data.driver_name,
-            vehicle_category: category,
+            vehicle_category: cat,
             driver_photo: data.driver_photo,
             updated_at: new Date().toISOString()
           })

@@ -42,10 +42,6 @@ const MODULE_TITLES: Record<ActiveModule, { title: string; subtitle: string }> =
     title: 'Reports and Analysis',
     subtitle: 'Live regulatory metrics and official printable PDF reports',
   },
-  deactivation: {
-    title: 'Franchise Deactivation',
-    subtitle: 'Administrative permit revocation and unit cancellation',
-  },
   system_access: {
     title: 'User Managements',
     subtitle: 'Add traffic enforcers & administrator accounts with access control',

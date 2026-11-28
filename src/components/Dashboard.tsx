@@ -16,7 +16,6 @@ import { DriverRegistryModal } from './modules/DriverRegistryModal';
 import { FranchiseRecordsModal } from './modules/FranchiseRecordsModal';
 import { ReportsAnalyticsModal } from './modules/ReportsAnalyticsModal';
 import { ViolationEntryModal } from './modules/ViolationEntryModal';
-import { FranchiseDeactivationModal } from './modules/FranchiseDeactivationModal';
 import { SystemAccessModal } from './modules/SystemAccessModal';
 import { AccountDashboard } from './modules/AccountDashboard';
 import { isHeadAdmin, normalizeAdminRole } from '../utils/roles';
@@ -67,7 +66,6 @@ export const Dashboard: React.FC = () => {
           {activeModule === 'franchise_records' && <FranchiseRecordsModal />}
           {activeModule === 'reports' && <ReportsAnalyticsModal />}
           {activeModule === 'violation_entry' && <ViolationEntryModal />}
-          {activeModule === 'deactivation' && <FranchiseDeactivationModal />}
           {activeModule === 'system_access' && (
             isHeadAdmin(currentAdmin) ? (
               <SystemAccessModal />
