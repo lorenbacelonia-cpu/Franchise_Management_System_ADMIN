@@ -1026,31 +1026,62 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   }
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${records}?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+    // 1. Target active category table with multi-column match
+    const orQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)},city_plate_number.eq.${encodeURIComponent(data.mtop_number || '')},mtop_number.eq.${encodeURIComponent(data.city_plate_number || '')})`;
+    let res = await fetch(`${SUPABASE_URL}/rest/v1/${records}?${orQuery}`, {
       method: 'PATCH',
       headers: getHeaders(),
       body: JSON.stringify(updateBody)
     });
-    if (!res.ok) {
-      await fetch(`${SUPABASE_URL}/rest/v1/${records}?mtop_number=eq.${encodeURIComponent(plate)}`, {
+
+    let updatedRows: any[] = [];
+    if (res.ok) {
+      try {
+        updatedRows = await res.json();
+      } catch { }
+    }
+
+    // 2. If 0 rows were updated, retry with case-insensitive pattern matching on active table
+    if (!updatedRows || updatedRows.length === 0) {
+      const fuzzyQuery = `or=(city_plate_number.ilike.%${encodeURIComponent(plate)}%,mtop_number.ilike.%${encodeURIComponent(plate)}%)`;
+      const retryRes = await fetch(`${SUPABASE_URL}/rest/v1/${records}?${fuzzyQuery}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify(updateBody)
+      });
+      if (retryRes.ok) {
+        try {
+          updatedRows = await retryRes.json();
+        } catch { }
+      }
+    }
+
+    // 3. If still 0 rows updated, check the other vehicle category table (in case category was toggled)
+    if (!updatedRows || updatedRows.length === 0) {
+      const altCategory: VehicleCategory = category === 'Pedicab' ? 'Tricycle' : 'Pedicab';
+      const { records: altRecords } = getTableNames(altCategory);
+      const altQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)},city_plate_number.ilike.%${encodeURIComponent(plate)}%,mtop_number.ilike.%${encodeURIComponent(plate)}%)`;
+      await fetch(`${SUPABASE_URL}/rest/v1/${altRecords}?${altQuery}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updateBody)
       });
     }
 
-    // Also update QR code record if present
+    // 4. Also update QR code record if present
     if (data.qr_payload) {
       const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(data.qr_payload)}`;
-      await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+      const qrPayloadBody = {
+        driver_name: data.driver_name,
+        qr_payload: data.qr_payload,
+        qr_code_image_url: qrImageUrl,
+        generated_at: new Date().toISOString()
+      };
+      const qrOrQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
+      await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?${qrOrQuery}`, {
         method: 'PATCH',
         headers: getHeaders(),
-        body: JSON.stringify({
-          driver_name: data.driver_name,
-          qr_payload: data.qr_payload,
-          qr_code_image_url: qrImageUrl,
-          generated_at: new Date().toISOString()
-        })
+        body: JSON.stringify(qrPayloadBody)
       });
     }
   } catch (e) {
