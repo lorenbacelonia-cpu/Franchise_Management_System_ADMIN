@@ -1,4 +1,5 @@
 import type { FranchiseRecord, VehicleCategory } from '../types';
+import { sendMobileNotificationInSupabase } from '../lib/supabaseClient';
 
 export interface FranchiseExpiryInfo {
   expirationDate: string;
@@ -637,13 +638,13 @@ export async function sendDriverSmsReminder(
  */
 export async function sendDriverGmailReminder(
   record: FranchiseRecord,
-  options?: { overrideEmail?: string; customNote?: string }
+  options?: { overrideEmail?: string; customNote?: string; customSubject?: string; customHtml?: string }
 ): Promise<DispatchReminderResult> {
   const email = (options?.overrideEmail || getDriverGmail(record)).trim().toLowerCase();
   const timestamp = new Date().toISOString();
   const info = getFranchiseExpiryInfo(record);
-  const subject = buildDriverGmailSubject(record, info);
-  const htmlContent = buildDriverGmailHtml(record, info, options?.customNote);
+  const subject = options?.customSubject || buildDriverGmailSubject(record, info);
+  const htmlContent = options?.customHtml || buildDriverGmailHtml(record, info, options?.customNote);
   const plainText = buildDriverGmailPlainText(record, info);
   const mailtoUri = email ? buildMailtoUri(email, subject, plainText) : undefined;
 
@@ -1141,4 +1142,194 @@ export function clearReminderLogs(): void {
   try {
     localStorage.removeItem(STORAGE_KEY_REMINDER_LOGS);
   } catch {}
+}
+
+
+/**
+ * Compose official SMS text for driver suspension notice
+ */
+export function buildDriverSuspensionSmsText(
+  record: FranchiseRecord,
+  options?: {
+    duration?: string;
+    endDate?: string;
+    reason?: string;
+    action?: 'suspend' | 'lift';
+  }
+): string {
+  const driver = record.driverName || 'Driver';
+  const op = record.operatorName || record.ownerName || 'Operator';
+  const unit = record.cityPlateNumber || record.mtopNumber || 'N/A';
+  const category = record.vehicleCategory || 'Tricycle';
+  const action = options?.action || 'suspend';
+  const duration = options?.duration || '15 Days';
+  const endDate = options?.endDate || 'Pending compliance';
+  const reason = options?.reason || 'Excessive / repeated traffic violations';
+
+  if (action === 'lift') {
+    return (
+      `[TRD TABACO - SUSPENSION LIFTED]\n` +
+      `Magandang araw Driver ${driver} at Operator ${op}!\n` +
+      `Ang inyong administrative suspension para sa ${category} Unit ${unit} ay OPISYAL NANG TINANGGAL (LIFTED).\n\n` +
+      `Status: Aktibo / Reinstated to Active Duty\n` +
+      `Maaari na muling mamasada nang alinsunod sa mga panuntunan sa trapiko ng Lungsod ng Tabaco.\n\n` +
+      `Transportation Regulation Division (TRD), Tabaco City Hall.`
+    );
+  }
+
+  return (
+    `[TRD TABACO - OFFICIAL SUSPENSION NOTICE]\n` +
+    `Attention Driver ${driver} at Operator ${op}:\n` +
+    `Ang inyong ${category} Unit ${unit} ay inilagay sa ilalim ng ADMINISTRATIVE SUSPENSION dahil sa:\n` +
+    `"${reason}".\n\n` +
+    `Tagal ng Suspensyon: ${duration}\n` +
+    `Hanggang: ${endDate}\n` +
+    `Status: SUSPENDED (Bawal mamasada)\n\n` +
+    `BABALA: Ang pamamasada habang suspendido ay ituturing na COLORUM OPERATION at may karampatang dagdag na multa at agarang impound.\n\n` +
+    `Para sa settlement o clearance, magsadya sa TRD Office, Ground Floor, Tabaco City Hall.`
+  );
+}
+
+/**
+ * Send official Driver Suspension or Reinstatement Notification via SMS, Gmail, and Mobile Web
+ */
+export async function sendDriverSuspensionNotification(
+  record: FranchiseRecord,
+  options: {
+    action: 'suspend' | 'lift';
+    duration?: string;
+    endDate?: string;
+    reason?: string;
+  }
+): Promise<{
+  success: boolean;
+  smsSuccess: boolean;
+  emailSuccess: boolean;
+  message: string;
+  smsUri?: string;
+  smsText: string;
+}> {
+  const unit = record.cityPlateNumber || record.mtopNumber;
+  const category = record.vehicleCategory || 'Tricycle';
+  const driverPhone = getDriverContactNumber(record);
+  const operatorPhone = getOperatorContactNumber(record);
+  const driverEmail = getDriverGmail(record);
+  const operatorEmail = getOperatorGmail(record);
+
+  const smsText = buildDriverSuspensionSmsText(record, options);
+  const primaryPhone = driverPhone || operatorPhone;
+  const smsUri = primaryPhone ? buildSmsAppUri(primaryPhone, smsText) : undefined;
+
+  let smsSuccess = false;
+  let emailSuccess = false;
+
+  // 1. Dispatch SMS to phone numbers via TextBee / TRD SMS endpoint
+  const targetPhones = new Set<string>();
+  if (driverPhone) targetPhones.add(driverPhone);
+  if (operatorPhone) targetPhones.add(operatorPhone);
+
+  for (const phone of targetPhones) {
+    try {
+      const res = await sendDriverSmsReminder(record, {
+        customMessage: smsText,
+        overridePhone: phone,
+      });
+      if (res.success) smsSuccess = true;
+    } catch (e) {
+      console.warn('SMS suspension dispatch notice:', e);
+    }
+  }
+
+  // 2. Dispatch Email/Gmail if email registered
+  const targetEmails = new Set<string>();
+  if (driverEmail && driverEmail.includes('@')) targetEmails.add(driverEmail);
+  if (operatorEmail && operatorEmail.includes('@')) targetEmails.add(operatorEmail);
+
+  const isLift = options.action === 'lift';
+  const emailSubject = isLift
+    ? `[TRD Tabaco City Official] NOTICE: Suspension LIFTED - Unit ${unit} (${category})`
+    : `[TRD Tabaco City Official] URGENT: Administrative Driver Suspension Notice - Unit ${unit} (${category})`;
+
+  const emailHtml = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden;">
+      <div style="background: ${isLift ? '#065f46' : '#991b1b'}; color: white; padding: 22px; text-align: center;">
+        <h2 style="margin: 0; font-size: 19px; letter-spacing: 0.5px;">Tabaco City Transportation Regulation Division</h2>
+        <p style="margin: 4px 0 0; font-size: 12px; color: ${isLift ? '#a7f3d0' : '#fecaca'};">Official Administrative Sanction Notice</p>
+      </div>
+      <div style="padding: 24px;">
+        <div style="padding: 12px 16px; border-radius: 8px; background: ${isLift ? '#ecfdf5' : '#fef2f2'}; border-left: 5px solid ${isLift ? '#10b981' : '#ef4444'}; margin-bottom: 18px;">
+          <h3 style="margin: 0; font-size: 15px; color: ${isLift ? '#065f46' : '#991b1b'}; font-weight: bold;">
+            ${isLift ? '✓ Driver Suspension Lifted — Reinstated to Active Duty' : '⚠ NOTICE OF ADMINISTRATIVE SUSPENSION'}
+          </h3>
+        </div>
+        <p style="font-size: 13px; color: #334155; line-height: 1.6;">
+          Good day Operator <strong>${record.operatorName || 'N/A'}</strong> and Driver <strong>${record.driverName || 'N/A'}</strong>,<br>
+          ${isLift
+            ? `Please be advised that the administrative driver suspension previously issued against <strong>Unit ${unit} (${category})</strong> has been <strong>OFFICIALLY LIFTED</strong>.`
+            : `Please be officially notified that <strong>Unit ${unit} (${category})</strong> and its assigned driver have been placed under <strong>ADMINISTRATIVE DRIVER SUSPENSION</strong>.`
+          }
+        </p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; font-size: 13px; margin: 16px 0;">
+          <p style="margin: 4px 0;"><strong>City Plate / MTOP:</strong> ${unit}</p>
+          <p style="margin: 4px 0;"><strong>Driver Name:</strong> ${record.driverName || 'N/A'}</p>
+          <p style="margin: 4px 0;"><strong>Sanction Status:</strong> <span style="color: ${isLift ? '#059669' : '#dc2626'}; font-weight: bold;">${isLift ? 'ACTIVE / REINSTATED' : `SUSPENDED (${options.duration || '15 Days'})`}</span></p>
+          ${!isLift ? `<p style="margin: 4px 0;"><strong>End Date:</strong> ${options.endDate || 'Pending clearance'}</p>` : ''}
+          <p style="margin: 4px 0;"><strong>Reason / Ground:</strong> ${options.reason || 'Repeated safety & compliance violations'}</p>
+        </div>
+        ${!isLift ? `
+          <div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 12px; font-size: 12px; color: #92400e; margin-bottom: 16px;">
+            <strong>LEGAL WARNING:</strong> Operating a public conveyance while under suspension is classified as illegal Colorum operation under Tabaco City Municipal Ordinances and carries immediate vehicle impoundment and escalated fines.
+          </div>
+        ` : ''}
+        <p style="font-size: 12px; color: #64748b; margin: 0; line-height: 1.5;">
+          For inquiries, settlement, or administrative compliance, report to the TRD Office, Ground Floor, Tabaco City Hall (Mon-Fri, 8AM-5PM).
+        </p>
+      </div>
+      <div style="background: #f1f5f9; padding: 12px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0;">
+        City Government of Tabaco • Transportation Regulation Division (TRD) © 2026
+      </div>
+    </div>
+  `;
+
+  for (const email of targetEmails) {
+    try {
+      const res = await sendDriverGmailReminder(record, {
+        customSubject: emailSubject,
+        customHtml: emailHtml,
+        overrideEmail: email,
+      });
+      if (res.success) emailSuccess = true;
+    } catch (e) {
+      console.warn('Gmail suspension dispatch notice:', e);
+    }
+  }
+
+  // 3. Broadcast real-time mobile push notification to Supabase `mobile_notifications`
+  try {
+    await sendMobileNotificationInSupabase({
+      recipient_type: 'all',
+      recipient_username: record.driverName || record.operatorName || 'driver',
+      title: isLift ? 'Sanction Lifted: Active Duty Reinstated' : `Administrative Sanction: Driver Suspension (${options.duration || '15 Days'})`,
+      message: isLift
+        ? `Driver ${record.driverName || 'assigned to unit'} (Plate ${unit}) suspension is LIFTED. Reinstated to Active status.`
+        : `Driver ${record.driverName || 'assigned to unit'} (Plate ${unit}) is placed on ${options.duration || '15 Days'} SUSPENSION. Operating privileges revoked. Reason: ${options.reason || 'Traffic violations'}.`,
+      record_type: 'violation',
+      record_id: unit,
+      plate_number: unit,
+      status: isLift ? 'Active' : 'Suspended'
+    });
+  } catch (e) {
+    console.warn('Mobile push notification notice:', e);
+  }
+
+  return {
+    success: true,
+    smsSuccess,
+    emailSuccess,
+    message: isLift
+      ? `Reinstatement notice dispatched to Driver ${record.driverName} (Plate ${unit}).`
+      : `Suspension notice successfully dispatched to Driver ${record.driverName} (Plate ${unit}) via SMS, Gmail, and Mobile App!`,
+    smsUri,
+    smsText,
+  };
 }

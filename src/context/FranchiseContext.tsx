@@ -18,6 +18,7 @@ import type {
   AdminActivityLog
 } from '../types';
 import { isAuthorizedAdminRole, isSuperAdmin } from '../utils/roles';
+import { sendDriverSuspensionNotification } from '../utils/expiryNotificationService';
 import { buildPermanentQrPayload, cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../utils/fareUtils';
 import type { DateFilterState } from '../utils/dateFilter';
 import {
@@ -1667,6 +1668,31 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const cat = matched?.vehicleCategory || vehicleCategory;
 
     await updateFranchiseStatusInSupabase(cleanPlate, status, cat, reason);
+
+    // Auto-notify driver and operator when suspension is enacted or lifted
+    const isSuspendedAction = status === 'Suspended' || /suspend/i.test(status);
+    const isLiftedAction = status === 'Active' && (matched?.status === 'Suspended' || /suspend/i.test(matched?.availability || ''));
+    if (isSuspendedAction || isLiftedAction) {
+      const driverName = matched ? matched.driverName : 'Driver';
+      const operatorName = matched ? (matched.operatorName || matched.ownerName) : 'Operator';
+      const recordForNotice: FranchiseRecord = matched || ({
+        id: cleanPlate,
+        cityPlateNumber: cleanPlate,
+        mtopNumber: cleanPlate,
+        driverName,
+        operatorName,
+        status: status,
+        expirationDate: '',
+        vehicleCategory: cat,
+        qrCodeData: '',
+        violationsCount: 0,
+      } as FranchiseRecord);
+
+      sendDriverSuspensionNotification(recordForNotice, {
+        action: isLiftedAction ? 'lift' : 'suspend',
+        reason: reason || (isSuspendedAction ? 'Repeated traffic violations' : 'Administrative clearance'),
+      }).catch(err => console.warn('Driver suspension dispatch notification notice:', err));
+    }
 
     setFranchises(prev => prev.map(f => {
       const match = (f.cityPlateNumber || '').toLowerCase() === cleanPlate.toLowerCase() ||
