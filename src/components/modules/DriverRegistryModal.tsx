@@ -1410,18 +1410,28 @@ export const DriverRegistryModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative w-full md:w-80">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search by name, plate, contact, route..."
-              className="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
-            />
+          <div className="flex items-center w-full md:w-80">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search by name, plate, contact, route..."
+                className="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-l-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+              />
+            </div>
+            <button
+              type="button"
+              className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-r-xl text-xs font-bold flex items-center space-x-1.5 transition-colors cursor-pointer shrink-0 border border-indigo-600 shadow-xs"
+              title="Search Drivers"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Search</span>
+            </button>
           </div>
         </div>
 
