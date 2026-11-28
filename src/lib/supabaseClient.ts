@@ -143,9 +143,9 @@ export function mapFranchiseRecordToDB(f: FranchiseRecord) {
   const isValidUuid = f.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(f.id);
   const operatorName = f.operatorName || f.ownerName || `${f.operatorFirstName || ''} ${f.operatorLastName || ''}`.trim() || 'N/A';
   const driverName = f.driverName || `${f.driverFirstName || ''} ${f.driverLastName || ''}`.trim() || 'N/A';
-  const opAddress = f.operatorAddress || f.ownerAddress || f.residentialAddress || '';
-  const resAddress = f.residentialAddress || f.operatorAddress || f.ownerAddress || '';
-  const drvAddress = f.driverAddress || f.residentialAddress || f.operatorAddress || '';
+  const opAddress = f.operatorAddress || f.ownerAddress || f.residentialAddress || 'Tabaco City';
+  const resAddress = f.residentialAddress || f.operatorAddress || f.ownerAddress || 'Tabaco City';
+  const drvAddress = f.driverAddress || f.residentialAddress || f.operatorAddress || 'Tabaco City';
   const opContact = f.operatorContact || f.ownerContact || '';
 
   const payload: any = {
@@ -605,12 +605,16 @@ export async function saveViolationInSupabase(violation: ViolationRecord, catego
     operator_name: violation.operatorName,
     driver_name: violation.driverName,
     violation_type: violation.violationType,
+    issue_type: violation.violationType,
     location: violation.location,
     fine_amount: violation.fineAmount,
     enforcer_name: violation.enforcerName,
     reported_by: violation.reportedBy || 'Citizen Reporter',
     remarks: violation.remarks,
+    description: violation.remarks,
     status: violation.status,
+    date: violation.dateSubmitted,
+    incident_date: violation.dateSubmitted,
     date_submitted: violation.dateSubmitted,
     evidence_image: violation.evidenceImage,
     evidence_filename: violation.evidenceFilename,
