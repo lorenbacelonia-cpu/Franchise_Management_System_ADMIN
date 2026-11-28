@@ -31,9 +31,16 @@ export function getYesterdayYMD(): string {
 export function extractYMD(dateInput: string | null | undefined): string | null {
   if (!dateInput) return null;
   const str = String(dateInput).trim();
-  // If already YYYY-MM-DD
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-    return str.substring(0, 10);
+  // Handle full ISO timestamps with time component by parsing to local time
+  if (str.includes('T')) {
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      return formatToLocalYMD(parsed);
+    }
+  }
+  // If already clean YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
   }
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
@@ -85,6 +92,12 @@ export function isDateMatchingFilter(
   if (filter.preset === 'custom') {
     if (filter.startDate && filter.endDate) {
       return targetYMD >= filter.startDate && targetYMD <= filter.endDate;
+    }
+    if (filter.startDate) {
+      return targetYMD >= filter.startDate;
+    }
+    if (filter.endDate) {
+      return targetYMD <= filter.endDate;
     }
     if (filter.selectedDate) {
       return targetYMD === filter.selectedDate;

@@ -185,7 +185,8 @@ export const DriverRegistryModal: React.FC = () => {
     );
 
     if (item.fareMatrix && item.fareMatrix.length > 0) {
-      setFareMatrix(item.fareMatrix.map((f, i) => ({
+      const cleanMatrix = item.fareMatrix.filter(f => f && f.id !== '__driver_photo__' && (f as any).destination !== 'DRIVER_PHOTO');
+      setFareMatrix((cleanMatrix.length > 0 ? cleanMatrix : getDefaultFareMatrix(item.vehicleCategory || 'Tricycle')).map((f, i) => ({
         id: f.id || `f-${i + 1}`,
         destination: f.destination,
         regularFare: f.regularFare,

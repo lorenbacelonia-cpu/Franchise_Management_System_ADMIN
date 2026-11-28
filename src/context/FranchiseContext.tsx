@@ -17,6 +17,7 @@ import type {
   DeletionLog,
   AdminActivityLog
 } from '../types';
+import { isAuthorizedAdminRole, isSuperAdmin } from '../utils/roles';
 import { buildPermanentQrPayload, cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../utils/fareUtils';
 import type { DateFilterState } from '../utils/dateFilter';
 import {
@@ -460,7 +461,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     adminId: 'ADMIN',
     name: 'TRD Admin Officer',
     email: 'admin@trd.tabacocity.gov.ph',
-    role: 'Head Administrator',
+    role: 'Super Admin',
   };
 
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser>(() => {
@@ -605,6 +606,28 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, error: 'Please enter both Admin ID / Email and Password.' };
     }
 
+    // 0. Proactively block Pedicab / Tricycle users, drivers, operators, commuters, and mobile enforcers
+    const isEnforcer = enforcers.some(
+      e => e.badgeNumber.toLowerCase() === cleanId || (e.email && e.email.toLowerCase() === cleanId)
+    );
+    const isPassenger = (passengerAccounts || []).some(
+      p => p.username.toLowerCase() === cleanId || p.username.toLowerCase() === `@${cleanId}` || ((p as any).email && (p as any).email.toLowerCase() === cleanId)
+    );
+    const isFranchiseDriverOrOperator = franchises.some(
+      f =>
+        (f.plateNumber && f.plateNumber.toLowerCase() === cleanId) ||
+        (f.mtopNumber && f.mtopNumber.toLowerCase() === cleanId) ||
+        (f.driverName && f.driverName.toLowerCase() === cleanId) ||
+        (f.operatorName && f.operatorName.toLowerCase() === cleanId)
+    );
+
+    if (isEnforcer || isPassenger || isFranchiseDriverOrOperator) {
+      return {
+        success: false,
+        error: 'Access Denied: Pedicab and Tricycle users (drivers, operators, commuters, and enforcers) have NO ACCESS to this administrative system. Access is strictly restricted to Super Admin and Staff only.'
+      };
+    }
+
     // 1. Fetch live admin accounts from the Supabase database
     let dbAdmins: AdminAccount[] = [];
     try {
@@ -654,12 +677,21 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
-    // 4. Genuine authenticated admin
+    // 4. Strict Role Verification: Only Super Admin and Staff are permitted
+    const matchedRole = matched.role || 'Staff';
+    if (!isAuthorizedAdminRole(matchedRole)) {
+      return {
+        success: false,
+        error: `Access Denied: Role "${matchedRole}" has no access to this system. Only Super Admin and Staff are authorized.`
+      };
+    }
+
+    // Genuine authenticated admin
     const adminUser: AdminUser = {
       adminId: matched.adminId,
       name: matched.name,
       email: matched.email || `${matched.adminId.toLowerCase()}@franchise.gov.ph`,
-      role: matched.role || 'Staff',
+      role: isSuperAdmin(matchedRole) ? 'Super Admin' : 'Staff',
       department: matched.department || 'Transportation Regulation Division',
     };
 
@@ -706,11 +738,19 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
+    const matchedRole = matched.role || 'Staff';
+    if (!isAuthorizedAdminRole(matchedRole)) {
+      return {
+        success: false,
+        error: 'Access Denied: Pedicab and Tricycle users have no access to this system. Only Super Admin and Staff accounts can log in.'
+      };
+    }
+
     const adminUser: AdminUser = {
       adminId: matched.adminId,
       name: matched.name,
       email: matched.email || `${matched.adminId.toLowerCase()}@franchise.gov.ph`,
-      role: matched.role || 'Staff',
+      role: isSuperAdmin(matchedRole) ? 'Super Admin' : 'Staff',
       department: matched.department || 'Transportation Regulation Division',
     };
 
@@ -732,6 +772,14 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     if (!cleanId || !cleanEmail || !cleanName || !accountData.password) {
       return { success: false, error: 'All fields are required to register an administrator.' };
+    }
+
+    const targetRole = accountData.role ? accountData.role.trim() : 'Staff';
+    if (!isAuthorizedAdminRole(targetRole)) {
+      return {
+        success: false,
+        error: 'Registration Rejected: Only Super Admin and Staff roles are permitted. Pedicab and Tricycle users have no access to this system.'
+      };
     }
 
     const allAdmins = registeredAdmins;
@@ -1033,8 +1081,8 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setComplaints(uniqueComplaints);
       }
 
-      // For complaints, preserve local chat replies if present
-      if (false && dbComplaints && dbComplaints.length > 0) {
+      // Synchronize complaints
+      if (dbComplaints && dbComplaints.length > 0) {
         setComplaints(prev => {
           const incomingComplaints = dbComplaints;
           return incomingComplaints.map(incoming => {
@@ -1753,6 +1801,17 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
 
     setViolations(prev => prev.filter(v => v.id !== id));
+    setFranchises(prev => prev.map(f => {
+      const matches = (target.franchiseId && f.id === target.franchiseId) ||
+        (target.cityPlateNumber && (f.cityPlateNumber === target.cityPlateNumber || f.mtopNumber === target.cityPlateNumber));
+      if (matches) {
+        return {
+          ...f,
+          violationsCount: Math.max(0, (f.violationsCount || 0) - 1),
+        };
+      }
+      return f;
+    }));
     await deleteViolationInSupabase(id, vehicleCategory, (target as any)?.evidenceImage || (target as any)?.evidence_image);
   };
 

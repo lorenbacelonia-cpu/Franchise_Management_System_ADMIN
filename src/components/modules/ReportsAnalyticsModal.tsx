@@ -1,3 +1,5 @@
+import type { FranchiseRecord } from '../../types';
+import { resolveFranchiseStatus } from '../../utils/fareUtils';
 import React, { useMemo, useState } from 'react';
 import { useFranchise } from '../../context/FranchiseContext';
 import {
@@ -48,7 +50,8 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
   const filteredFranchises = franchises;
 
   const totalUnits = filteredFranchises.length;
-  const activeUnits = filteredFranchises.filter(f => f.status === 'Active').length;
+  const isUnitActive = (f: FranchiseRecord) => resolveFranchiseStatus(f.status, f.expirationDate) === 'Active';
+  const activeUnits = filteredFranchises.filter(isUnitActive).length;
   const complianceRate = totalUnits > 0 ? ((activeUnits / totalUnits) * 100).toFixed(1) : '100.0';
 
   // Tricycle and Pedicab counts

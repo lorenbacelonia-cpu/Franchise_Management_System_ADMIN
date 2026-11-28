@@ -924,7 +924,7 @@ export const FranchiseRecordsModal: React.FC = () => {
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-[11px]">
                         {(viewDetailsRecord.fareMatrix && viewDetailsRecord.fareMatrix.length > 0
-                          ? viewDetailsRecord.fareMatrix
+                          ? viewDetailsRecord.fareMatrix.filter(row => row && row.id !== '__driver_photo__' && (row as any).destination !== 'DRIVER_PHOTO')
                           : getDefaultFareMatrix(viewDetailsRecord.vehicleCategory)
                         ).slice(0, 4).map((row, idx) => (
                           <tr key={row.id || idx}>

@@ -417,11 +417,16 @@ export const LoginScreen: React.FC = () => {
         <div className="p-8 sm:p-12 flex flex-col justify-between bg-slate-50 overflow-y-auto max-h-[90vh] md:max-h-none">
           <div>
             {/* Top Bar: Restricted Access Pill */}
-            <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-ping" />
-                RESTRICTED ADMIN ACCESS
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold tracking-wide">
+                <span className="w-2 h-2 rounded-full bg-amber-600 animate-ping" />
+                RESTRICTED: SUPER ADMIN &amp; STAFF ONLY
               </div>
+            </div>
+
+            {/* Access Disclaimer */}
+            <div className="mb-4 p-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-[11px] leading-relaxed">
+              <span className="font-bold text-slate-900">Access Policy:</span> Pedicab and Tricycle users (drivers, operators, commuters, and enforcers) have <strong>NO ACCESS</strong> to this system. Only authorized <strong>Super Admin</strong> and <strong>Staff</strong> are permitted.
             </div>
 
             {/* Error Message Alert */}
@@ -677,7 +682,7 @@ export const LoginScreen: React.FC = () => {
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
                       >
                         <option value="Staff">Staff</option>
-                        <option value="Head Administrator">Head Administrator</option>
+                        <option value="Super Admin">Super Admin</option>
                       </select>
                     </div>
                   </div>

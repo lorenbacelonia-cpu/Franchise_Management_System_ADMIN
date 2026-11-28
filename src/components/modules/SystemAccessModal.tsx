@@ -741,7 +741,7 @@ City Government of Tabaco, Albay`;
             }`}
           >
             <UserPlus className="h-4 w-4 text-sky-400" />
-            <span>Administrator Accounts</span>
+            <span>Administrator Accounts (Super Admin & Staff)</span>
             <span className={`text-[10px] font-mono px-2 py-0.2 rounded-full font-bold ${
               activeTab === 'admins'
                 ? 'bg-sky-500 text-slate-950'
@@ -1314,7 +1314,7 @@ City Government of Tabaco, Albay`;
                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer"
                   >
                     <option value="Staff">Staff</option>
-                    <option value="Head Administrator">Head Administrator</option>
+                    <option value="Super Admin">Super Admin</option>
                   </select>
                 </div>
               </div>

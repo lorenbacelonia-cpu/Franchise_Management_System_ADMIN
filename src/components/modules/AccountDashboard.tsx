@@ -179,7 +179,7 @@ export const AccountDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setPasswordNotice('To update your password, use the User Managements panel or contact the TRD Head Administrator.');
+                  setPasswordNotice('To update your password, use the User Managements panel or contact the TRD Super Admin.');
                   setTimeout(() => setPasswordNotice(null), 5000);
                 }}
                 className="text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"

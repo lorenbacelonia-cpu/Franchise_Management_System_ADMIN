@@ -78,7 +78,7 @@ export const Dashboard: React.FC = () => {
                 </div>
                 <h2 className="text-xl font-bold text-slate-900 mb-2">Access Restricted</h2>
                 <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                  The <strong>User Management</strong> module is reserved for the <strong>Head Administrator / Chief</strong>. Your current account role is <span className="font-semibold text-slate-800">[{currentAdmin.role || 'Staff'}]</span>.
+                  The <strong>User Management</strong> module is reserved for the <strong>Super Admin</strong>. Your current account role is <span className="font-semibold text-slate-800">[{currentAdmin.role || 'Staff'}]</span>.
                 </p>
                 <button
                   type="button"

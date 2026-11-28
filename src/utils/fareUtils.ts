@@ -50,18 +50,30 @@ export function isRecordExpired(dateStr?: string): boolean {
     if (trimmed.includes('-')) {
       const parts = trimmed.split('-');
       if (parts.length >= 3) {
-        expYear = parseInt(parts[0], 10);
-        expMonth = parseInt(parts[1], 10) - 1;
-        expDay = parseInt(parts[2], 10);
+        if (parts[0].length === 4) {
+          expYear = parseInt(parts[0], 10);
+          expMonth = parseInt(parts[1], 10) - 1;
+          expDay = parseInt(parts[2], 10);
+        } else {
+          expMonth = parseInt(parts[0], 10) - 1;
+          expDay = parseInt(parts[1], 10);
+          expYear = parseInt(parts[2], 10);
+        }
       } else {
         return false;
       }
     } else if (trimmed.includes('/')) {
       const parts = trimmed.split('/');
       if (parts.length >= 3) {
-        expMonth = parseInt(parts[0], 10) - 1;
-        expDay = parseInt(parts[1], 10);
-        expYear = parseInt(parts[2], 10);
+        if (parts[0].length === 4) {
+          expYear = parseInt(parts[0], 10);
+          expMonth = parseInt(parts[1], 10) - 1;
+          expDay = parseInt(parts[2], 10);
+        } else {
+          expMonth = parseInt(parts[0], 10) - 1;
+          expDay = parseInt(parts[1], 10);
+          expYear = parseInt(parts[2], 10);
+        }
       } else {
         return false;
       }
@@ -72,6 +84,7 @@ export function isRecordExpired(dateStr?: string): boolean {
       return d.getTime() < today.getTime();
     }
 
+    if (isNaN(expYear) || isNaN(expMonth) || isNaN(expDay)) return false;
     const expDate = new Date(expYear, expMonth, expDay);
     expDate.setHours(0, 0, 0, 0);
     return expDate.getTime() < today.getTime();

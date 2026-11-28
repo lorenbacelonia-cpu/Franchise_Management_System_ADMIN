@@ -367,7 +367,7 @@ export const QRScannerModal: React.FC = () => {
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-slate-800">
                             {(currentFranchise.fareMatrix && currentFranchise.fareMatrix.length > 0
-                              ? currentFranchise.fareMatrix
+                              ? currentFranchise.fareMatrix.filter(item => item && item.id !== '__driver_photo__' && (item as any).destination !== 'DRIVER_PHOTO')
                               : getDefaultFareMatrix(currentFranchise.vehicleCategory)
                             ).map((f, idx) => {
                               const fallback = currentFranchise.vehicleCategory === 'Pedicab' ? '15.00' : '20.00';

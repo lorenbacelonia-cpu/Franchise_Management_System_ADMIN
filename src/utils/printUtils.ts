@@ -260,6 +260,12 @@ export const printHtmlDocument = (title: string, bodyContent: string) => {
   if (printWindow) {
     printWindow.document.write(fullHtml);
     printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      try {
+        printWindow.print();
+      } catch { }
+    }, 250);
     return;
   }
 

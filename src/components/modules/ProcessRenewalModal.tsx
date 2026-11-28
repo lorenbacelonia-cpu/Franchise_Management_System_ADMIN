@@ -45,9 +45,27 @@ import { printRenewalSlip } from '../../utils/printUtils';
 function computeDefaultNextExpiry(currentExpiry?: string): string {
   const today = new Date();
   const nextYear = today.getFullYear() + 1;
-  if (currentExpiry && /^\d{4}-\d{2}-\d{2}$/.test(currentExpiry)) {
-    const currentExpYear = parseInt(currentExpiry.substring(0, 4), 10);
-    const monthDay = currentExpiry.substring(5);
+  if (currentExpiry) {
+    const trimmed = currentExpiry.trim();
+    let monthDay = '01-15';
+    let currentExpYear = today.getFullYear();
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      currentExpYear = parseInt(trimmed.substring(0, 4), 10);
+      monthDay = trimmed.substring(5);
+    } else if (trimmed.includes('/')) {
+      const parts = trimmed.split('/');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          currentExpYear = parseInt(parts[0], 10);
+          monthDay = `${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+        } else {
+          currentExpYear = parseInt(parts[2], 10);
+          monthDay = `${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
+        }
+      }
+    }
+
     const targetYear = Math.max(nextYear, (isNaN(currentExpYear) ? today.getFullYear() : currentExpYear) + 1);
     let candidate = `${targetYear}-${monthDay}`;
     if (isRecordExpired(candidate)) {

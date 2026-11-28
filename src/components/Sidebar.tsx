@@ -5,6 +5,7 @@ import { isHeadAdmin } from '../utils/roles';
 import {
   LayoutDashboard,
   UserPlus,
+  UserX,
   RotateCw,
   QrCode,
   AlertTriangle,
@@ -123,6 +124,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: BarChart3,
           badge: moduleBadges.reports > 0 ? moduleBadges.reports : undefined,
           badgeColor: 'bg-amber-500 text-slate-950',
+        },
+        {
+          id: 'deactivation',
+          title: 'Franchise Revocation',
+          subtitle: 'Revoke & deactivate permits',
+          icon: UserX,
+          badge: moduleBadges.deactivation > 0 ? moduleBadges.deactivation : undefined,
+          badgeColor: 'bg-rose-500 text-white',
         },
       ],
     },
