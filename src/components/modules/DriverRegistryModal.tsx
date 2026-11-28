@@ -64,7 +64,7 @@ export const DriverRegistryModal: React.FC = () => {
   // Category Filter and Pagination states
   const [categoryFilter, setCategoryFilter] = useState<'All' | 'Tricycle' | 'Pedicab'>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Active' | 'Expired' | 'Suspended'>('All');
-  const [pageSize, setPageSize] = useState<number>(10);
+  const pageSize = 7;
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Floating Completion Card State
@@ -1622,23 +1622,6 @@ export const DriverRegistryModal: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center space-x-1.5 text-slate-600 font-medium mr-2">
-                <span>Rows per page:</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className="bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-                >
-                  <option value={6}>6 (Compact)</option>
-                  <option value={10}>10 (Standard - No Scroll)</option>
-                  <option value={16}>16 (Medium)</option>
-                  <option value={20}>20 (Extended)</option>
-                </select>
-              </div>
-
               <div className="flex items-center space-x-1.5">
                 <button
                   type="button"

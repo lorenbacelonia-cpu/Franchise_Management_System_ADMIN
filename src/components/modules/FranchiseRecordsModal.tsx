@@ -44,8 +44,8 @@ export const FranchiseRecordsModal: React.FC = () => {
   const [notification, setNotification] = useState<string | null>(null);
   const [franchiseToDelete, setFranchiseToDelete] = useState<FranchiseRecord | null>(null);
 
-  // Pagination states (page-by-page view, no scrolling needed)
-  const [pageSize, setPageSize] = useState<number>(10);
+  // Pagination states (strictly 7 records/drivers per page)
+  const pageSize = 7;
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   // View Details & Previous Transaction History state
@@ -1295,23 +1295,6 @@ export const FranchiseRecordsModal: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center space-x-1.5 text-slate-600 font-medium mr-2">
-              <span>Rows per page:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-              >
-                <option value={5}>5 (Compact)</option>
-                <option value={10}>10 (Standard - No Scroll)</option>
-                <option value={15}>15 (Medium)</option>
-                <option value={20}>20 (Extended)</option>
-              </select>
-            </div>
-
             <div className="flex items-center space-x-1.5">
               <button
                 type="button"
