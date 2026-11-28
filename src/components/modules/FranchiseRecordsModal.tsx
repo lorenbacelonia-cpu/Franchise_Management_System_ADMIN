@@ -25,7 +25,7 @@ import {
   User
 } from 'lucide-react';
 import { AdminPasscodeModal } from '../AdminPasscodeModal';
-import { buildPermanentQrPayload, formatExpDate, getDefaultFareMatrix } from '../../utils/fareUtils';
+import { buildPermanentQrPayload, formatExpDate, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../../utils/fareUtils';
 import { downloadFranchiseDocx } from '../../utils/docxExport';
 import { generateQrDataUrl, getSvgQrDataUrl } from '../../utils/qrGenerator';
 
@@ -208,12 +208,18 @@ export const FranchiseRecordsModal: React.FC = () => {
   const totalTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle').length;
   const totalPedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab').length;
 
-  const activeTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle' && f.status === 'Active').length;
-  const activePedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab' && f.status === 'Active').length;
-  const pendingTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle' && (f.status === 'Pending Renewal' || f.status === 'Under Review')).length;
-  const pendingPedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab' && (f.status === 'Pending Renewal' || f.status === 'Under Review')).length;
-  const expiredTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle' && f.status === 'Expired').length;
-  const expiredPedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab' && f.status === 'Expired').length;
+  const isFranchiseOrDriverExpired = (f: FranchiseRecord) => {
+    return resolveFranchiseStatus(f.status, f.expirationDate) === 'Expired' ||
+      isRecordExpired(f.expirationDate) ||
+      (f.licenseExpiry ? isRecordExpired(f.licenseExpiry) : false);
+  };
+
+  const activeTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle' && !isFranchiseOrDriverExpired(f) && f.status === 'Active').length;
+  const activePedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab' && !isFranchiseOrDriverExpired(f) && f.status === 'Active').length;
+  const pendingTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle' && !isFranchiseOrDriverExpired(f) && (f.status === 'Pending Renewal' || f.status === 'Under Review')).length;
+  const pendingPedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab' && !isFranchiseOrDriverExpired(f) && (f.status === 'Pending Renewal' || f.status === 'Under Review')).length;
+  const expiredTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle' && isFranchiseOrDriverExpired(f)).length;
+  const expiredPedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab' && isFranchiseOrDriverExpired(f)).length;
 
   const filtered = franchises.filter(f => {
     if (categoryFilter !== 'All' && f.vehicleCategory !== categoryFilter) {

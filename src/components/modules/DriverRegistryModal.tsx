@@ -26,7 +26,7 @@ import {
   Upload
 } from 'lucide-react';
 import { formatTitleCase, formatCodeUpper } from '../../utils/formatters';
-import { cleanFare, getDefaultFareMatrix } from '../../utils/fareUtils';
+import { cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../../utils/fareUtils';
 import { printDriverRegistryUpdateSlip } from '../../utils/printUtils';
 import {
   validateContactNumber,
@@ -63,6 +63,7 @@ export const DriverRegistryModal: React.FC = () => {
 
   // Category Filter and Pagination states
   const [categoryFilter, setCategoryFilter] = useState<'All' | 'Tricycle' | 'Pedicab'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Active' | 'Expired' | 'Suspended'>('All');
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
@@ -123,10 +124,27 @@ export const DriverRegistryModal: React.FC = () => {
   const totalTricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle').length;
   const totalPedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab').length;
 
+  const isDriverOrRecordExpired = (f: FranchiseRecord) => {
+    const isPermitExp = isRecordExpired(f.expirationDate);
+    const isLicenseExp = f.licenseExpiry ? isRecordExpired(f.licenseExpiry) : false;
+    const resolved = resolveFranchiseStatus(f.status, f.expirationDate);
+    return resolved === 'Expired' || isPermitExp || isLicenseExp;
+  };
+
+  const totalExpiredDrivers = franchises.filter(f => isDriverOrRecordExpired(f)).length;
+
   const filteredFranchises = franchises.filter(f => {
     if (categoryFilter !== 'All' && f.vehicleCategory !== categoryFilter) {
       return false;
     }
+
+    const isExp = isDriverOrRecordExpired(f);
+    const resolvedStatus = isExp ? 'Expired' : resolveFranchiseStatus(f.status, f.expirationDate);
+
+    if (statusFilter === 'Active' && resolvedStatus !== 'Active') return false;
+    if (statusFilter === 'Expired' && !isExp) return false;
+    if (statusFilter === 'Suspended' && resolvedStatus !== 'Suspended') return false;
+
     if (!searchTerm.trim()) return true;
     const term = searchTerm.toLowerCase().trim();
     return (
@@ -1346,6 +1364,50 @@ export const DriverRegistryModal: React.FC = () => {
                 Pedicab ({totalPedicabs})
               </button>
             </div>
+
+            {/* Status / Expiration Filter Tabs */}
+            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('All');
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${statusFilter === 'All'
+                  ? 'bg-white text-slate-900 shadow-2xs font-extrabold'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                All Status
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('Active');
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${statusFilter === 'Active'
+                  ? 'bg-white text-emerald-800 shadow-2xs font-extrabold'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                Active
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('Expired');
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer flex items-center space-x-1.5 ${statusFilter === 'Expired'
+                  ? 'bg-rose-600 text-white shadow-2xs font-extrabold'
+                  : 'text-rose-700 hover:text-rose-900'
+                  }`}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                <span>Expired Drivers ({totalExpiredDrivers})</span>
+              </button>
+            </div>
           </div>
 
           <div className="relative w-full md:w-80">
@@ -1404,6 +1466,31 @@ export const DriverRegistryModal: React.FC = () => {
                       </span>
                     )}
                   </div>
+
+                  {/* Prominent Expired Driver Notice Banner if expired */}
+                  {(() => {
+                    const isPermitExp = isRecordExpired(item.expirationDate);
+                    const isLicenseExp = item.licenseExpiry ? isRecordExpired(item.licenseExpiry) : false;
+                    if (!isPermitExp && !isLicenseExp && item.status !== 'Expired') return null;
+
+                    return (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-[11px] font-bold flex items-center justify-between shadow-2xs">
+                        <div className="flex items-center space-x-1.5 min-w-0">
+                          <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 animate-pulse" />
+                          <span className="truncate">
+                            {isLicenseExp && isPermitExp
+                              ? 'DRIVER LICENSE & PERMIT EXPIRED'
+                              : isLicenseExp
+                                ? 'DRIVER LICENSE EXPIRED'
+                                : 'FRANCHISE PERMIT EXPIRED'}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] text-rose-800 bg-rose-200/80 px-2 py-0.5 rounded font-black shrink-0">
+                          {isLicenseExp ? (item.licenseExpiry || 'EXPIRED') : (item.expirationDate || 'EXPIRED')}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* Body: Two distinct columns for Operator vs Driver */}
                   <div className="space-y-2.5 text-xs">
@@ -1466,18 +1553,33 @@ export const DriverRegistryModal: React.FC = () => {
                           <p className="text-xs font-bold text-slate-900 truncate">
                             {item.driverName || 'No Driver Assigned'}
                           </p>
-                          <div className="flex items-center space-x-1.5 text-[11px] mt-0.5">
-                            <span className="font-semibold text-slate-500">Status:</span>
-                            <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold uppercase font-mono ${item.status === 'Active'
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              : item.status === 'Suspended'
-                                ? 'bg-rose-100 text-rose-800 border border-rose-300 font-extrabold'
-                                : item.status === 'Expired'
-                                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                  : 'bg-amber-100 text-amber-800 border border-amber-200'
-                              }`}>
-                              {item.status || 'Active'}
-                            </span>
+                          <div className="flex items-center space-x-1.5 text-[11px] mt-0.5 flex-wrap gap-y-1">
+                            {(() => {
+                              const isPermitExp = isRecordExpired(item.expirationDate);
+                              const isLicenseExp = item.licenseExpiry ? isRecordExpired(item.licenseExpiry) : false;
+                              const effectiveStatus = (isPermitExp || isLicenseExp)
+                                ? 'Expired'
+                                : resolveFranchiseStatus(item.status, item.expirationDate);
+
+                              return (
+                                <>
+                                  <span className="font-semibold text-slate-500">Status:</span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase font-mono border ${effectiveStatus === 'Active'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                    : effectiveStatus === 'Suspended'
+                                      ? 'bg-purple-100 text-purple-800 border-purple-300 font-extrabold'
+                                      : 'bg-rose-100 text-rose-800 border-rose-300'
+                                    }`}>
+                                    {effectiveStatus}
+                                  </span>
+                                  {isLicenseExp && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white uppercase tracking-wider">
+                                      License Expired
+                                    </span>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

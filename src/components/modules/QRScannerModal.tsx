@@ -23,7 +23,9 @@ import {
   cleanFare,
   formatExpDate,
   getDefaultFareMatrix,
-  buildPermanentQrPayload
+  buildPermanentQrPayload,
+  resolveFranchiseStatus,
+  isRecordExpired
 } from '../../utils/fareUtils';
 import { downloadFranchiseDocx } from '../../utils/docxExport';
 import { generateQrDataUrl, getSvgQrDataUrl } from '../../utils/qrGenerator';
@@ -239,35 +241,45 @@ export const QRScannerModal: React.FC = () => {
                       MATCHING RECORD FOUND:
                     </h4>
                     <div className="flex items-center space-x-2">
-                      {currentFranchise.status === 'Expired' && (
-                        <button
-                          type="button"
-                          onClick={() => setShowInlineRenew(!showInlineRenew)}
-                          className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs transition-colors"
-                          title="Renew unit inline on this page"
-                        >
-                          <RefreshCw className="h-2.5 w-2.5" />
-                          <span>Renew Here</span>
-                        </button>
-                      )}
-                      <span className={`inline-flex items-center space-x-1 text-[10px] font-bold px-2 py-0.5 rounded-md border ${currentFranchise.status === 'Expired'
-                        ? 'bg-rose-100 text-rose-800 border-rose-300'
-                        : isPermanentActive
-                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                          : 'bg-amber-100 text-amber-800 border-amber-200'
-                        }`}>
-                        {currentFranchise.status === 'Expired' ? (
+                      {(() => {
+                        const isExpired = resolveFranchiseStatus(currentFranchise.status, currentFranchise.expirationDate) === 'Expired' ||
+                          isRecordExpired(currentFranchise.expirationDate) ||
+                          (currentFranchise.licenseExpiry ? isRecordExpired(currentFranchise.licenseExpiry) : false);
+
+                        return (
                           <>
-                            <AlertTriangle className="h-3 w-3 text-rose-600" />
-                            <span>EXPIRED DRIVER RECORD</span>
+                            {isExpired && (
+                              <button
+                                type="button"
+                                onClick={() => setShowInlineRenew(!showInlineRenew)}
+                                className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs transition-colors"
+                                title="Renew unit inline on this page"
+                              >
+                                <RefreshCw className="h-2.5 w-2.5" />
+                                <span>Renew Here</span>
+                              </button>
+                            )}
+                            <span className={`inline-flex items-center space-x-1 text-[10px] font-bold px-2.5 py-1 rounded-md border ${isExpired
+                              ? 'bg-rose-100 text-rose-800 border-rose-300 animate-pulse'
+                              : isPermanentActive
+                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                : 'bg-amber-100 text-amber-800 border-amber-200'
+                              }`}>
+                              {isExpired ? (
+                                <>
+                                  <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
+                                  <span>EXPIRED DRIVER RECORD</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-3 w-3" />
+                                  <span>{isPermanentActive ? 'PERMANENT QR ACTIVE' : 'READY FOR QR GENERATION'}</span>
+                                </>
+                              )}
+                            </span>
                           </>
-                        ) : (
-                          <>
-                            <Lock className="h-3 w-3" />
-                            <span>{isPermanentActive ? 'PERMANENT QR ACTIVE' : 'READY FOR QR GENERATION'}</span>
-                          </>
-                        )}
-                      </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
