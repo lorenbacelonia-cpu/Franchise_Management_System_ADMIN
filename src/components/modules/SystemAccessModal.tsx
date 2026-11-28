@@ -36,7 +36,7 @@ import {
   cleanName,
   cleanCode
 } from '../../utils/validation';
-import { isHeadAdmin } from '../../utils/roles';
+import { isHeadAdmin, normalizeAdminRole } from '../../utils/roles';
 
 export const SystemAccessModal: React.FC = () => {
   const {
@@ -1492,7 +1492,7 @@ City Government of Tabaco, Albay`;
 
                     <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-200/70 text-[10px]">
                       <span className="font-semibold text-slate-600">
-                        {adm.role || 'Staff'} • {adm.department || 'TRD'}
+                        {normalizeAdminRole(adm.role, adm.adminId)} • {adm.department || 'TRD'}
                       </span>
                       {isCurrent ? (
                         <span className="font-extrabold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full">

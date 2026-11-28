@@ -1,5 +1,6 @@
 import type { FareMatrixItem, FranchiseRecord, FranchiseStatus, VehicleCategory, ViolationRecord, PassengerComplaint, ComplaintChatMessage, PendingReview, AdminAccount, EnforcerAccount, PassengerAccount } from '../types';
 import { cleanFare, getDefaultFareMatrix, buildPermanentQrPayload, isRecordExpired, resolveFranchiseStatus } from '../utils/fareUtils';
+import { normalizeAdminRole } from '../utils/roles';
 
 // Supabase configuration from environment variables
 const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || 'https://ynyjkwcjjfswcfzwgumv.supabase.co';
@@ -1448,7 +1449,7 @@ export async function fetchAdminAccountsFromSupabase(): Promise<AdminAccount[]> 
   const accounts: AdminAccount[] = [];
   const seenAdminIds = new Set<string>();
 
-  // 1. Try fetching from dedicated admin_accounts table
+  // Strictly fetch exclusively from dedicated admin_accounts table
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/admin_accounts?select=*`, { headers: getHeaders() });
     if (res.ok) {
@@ -1462,56 +1463,8 @@ export async function fetchAdminAccountsFromSupabase(): Promise<AdminAccount[]> 
             adminId: aId,
             name: row.name || row.fullname || aId,
             email: row.email || `${aId.toLowerCase()}@tabaco.gov.ph`,
-            role: row.role || (aId === 'ADMIN' ? 'Head Administrator' : 'Administrator'),
+            role: normalizeAdminRole(row.role, aId),
             department: row.department || 'Transportation Regulation Division',
-            password: row.password,
-            createdAt: row.created_at || new Date().toISOString()
-          });
-        }
-      }
-    }
-  } catch { }
-
-  // 2. Fetch admin accounts from account_enforcer_mobile (where username is ADM-* or admin or andrie)
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/account_enforcer_mobile?select=*`, { headers: getHeaders() });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        for (const row of data) {
-          const uname = String(row.username || '').trim();
-          const unameUpper = uname.toUpperCase();
-          // Skip traffic enforcers (strictly handled separately)
-          if (unameUpper.startsWith('ENF-') || uname.toLowerCase() === 'enforcer') continue;
-          if (seenAdminIds.has(unameUpper)) continue;
-          seenAdminIds.add(unameUpper);
-
-          const rawName = String(row.fullname || uname).trim();
-          let parsedName = rawName;
-          let parsedEmail = '';
-          const emailMatch = rawName.match(/\[(.*?)\]/);
-          if (emailMatch && emailMatch[1]) {
-            parsedEmail = emailMatch[1].trim().toLowerCase();
-            parsedName = rawName.replace(/\[(.*?)\]/, '').trim();
-          } else if (uname.includes('@')) {
-            parsedEmail = uname.toLowerCase();
-          }
-
-          let dept = 'Transportation Regulation Division';
-          const deptMatch = parsedName.match(/\((.*?)\)/);
-          if (deptMatch && deptMatch[1]) {
-            dept = deptMatch[1].trim();
-            parsedName = parsedName.replace(/\((.*?)\)/, '').trim();
-          }
-
-          const isHead = unameUpper === 'ADMIN' || uname.toLowerCase() === 'admin';
-
-          accounts.push({
-            adminId: unameUpper,
-            name: parsedName || uname,
-            email: parsedEmail || (row.email ? row.email.toLowerCase() : `${uname.toLowerCase()}@tabaco.gov.ph`),
-            role: isHead ? 'Head Administrator' : 'Administrator',
-            department: dept,
             password: row.password,
             createdAt: row.created_at || new Date().toISOString()
           });
@@ -1528,9 +1481,9 @@ export async function saveAdminAccountInSupabase(account: AdminAccount): Promise
   const cleanId = account.adminId.trim().toUpperCase();
   const cleanName = account.name.trim();
   const cleanEmail = account.email ? account.email.trim().toLowerCase() : '';
-  const storedFullname = cleanEmail ? `${cleanName} [${cleanEmail}]` : cleanName;
+  const resolvedRole = normalizeAdminRole(account.role, cleanId);
 
-  // 1. Try saving to admin_accounts table
+  // Save strictly to admin_accounts table (Super Admin & Staff only)
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/admin_accounts`, {
       method: 'POST',
@@ -1542,31 +1495,14 @@ export async function saveAdminAccountInSupabase(account: AdminAccount): Promise
         admin_id: cleanId,
         name: cleanName,
         email: cleanEmail,
-        role: account.role || 'Administrator',
+        role: resolvedRole,
         department: account.department || 'Transportation Regulation Division',
         password: account.password
       })
     });
     if (res.ok) return true;
-  } catch { }
-
-  // 2. Also save to account_enforcer_mobile so it is immediately accessible from ANY browser or device!
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/account_enforcer_mobile`, {
-      method: 'POST',
-      headers: {
-        ...getHeaders(),
-        'Prefer': 'resolution=merge-duplicates,return=representation'
-      },
-      body: JSON.stringify({
-        username: cleanId,
-        fullname: storedFullname,
-        password: account.password
-      })
-    });
-    if (res.ok) return true;
   } catch (err) {
-    console.warn('Failed to save admin to account_enforcer_mobile:', err);
+    console.warn('Failed to save admin to admin_accounts:', err);
   }
 
   return false;
@@ -1576,10 +1512,6 @@ export async function saveAdminAccountInSupabase(account: AdminAccount): Promise
 export async function deleteAdminAccountInSupabase(adminId: string): Promise<boolean> {
   const cleanId = adminId.trim().toUpperCase();
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/account_enforcer_mobile?username=eq.${encodeURIComponent(cleanId)}`, {
-      method: 'DELETE',
-      headers: getHeaders()
-    });
     await fetch(`${SUPABASE_URL}/rest/v1/admin_accounts?admin_id=eq.${encodeURIComponent(cleanId)}`, {
       method: 'DELETE',
       headers: getHeaders()

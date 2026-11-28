@@ -17,7 +17,7 @@ import type {
   DeletionLog,
   AdminActivityLog
 } from '../types';
-import { isAuthorizedAdminRole, isSuperAdmin } from '../utils/roles';
+import { isAuthorizedAdminRole, isSuperAdmin, normalizeAdminRole } from '../utils/roles';
 import { sendDriverSuspensionNotification } from '../utils/expiryNotificationService';
 import { buildPermanentQrPayload, cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../utils/fareUtils';
 import type { DateFilterState } from '../utils/dateFilter';
@@ -355,8 +355,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Strictly purge any legacy mock accounts
-          return parsed.filter(a => a.name !== 'Maria Santos' && a.adminId !== 'ADM-2026-001' && a.adminId !== 'ADM-2026-002');
+          // Strictly purge any legacy mock accounts and normalize roles
+          return parsed
+            .filter(a => a.name !== 'Maria Santos' && a.adminId !== 'ADM-2026-001' && a.adminId !== 'ADM-2026-002')
+            .map(a => ({
+              ...a,
+              role: normalizeAdminRole(a.role, a.adminId)
+            }));
         }
       }
     } catch (e) {
@@ -369,9 +374,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     fetchAdminAccountsFromSupabase().then(dbAdmins => {
       if (Array.isArray(dbAdmins) && dbAdmins.length > 0) {
-        setRegisteredAdmins(dbAdmins);
+        const sanitized = dbAdmins.map(a => ({
+          ...a,
+          role: normalizeAdminRole(a.role, a.adminId)
+        }));
+        setRegisteredAdmins(sanitized);
         try {
-          localStorage.setItem(STORAGE_KEY_REGISTERED_ADMINS, JSON.stringify(dbAdmins));
+          localStorage.setItem(STORAGE_KEY_REGISTERED_ADMINS, JSON.stringify(sanitized));
         } catch { }
       }
     }).catch(e => console.warn('Could not sync admin accounts on mount:', e));
@@ -468,7 +477,15 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY_ADMIN_USER);
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...parsed,
+            role: normalizeAdminRole(parsed.role, parsed.adminId)
+          };
+        }
+      }
     } catch (e) {
       console.warn('Error reading admin user from localStorage:', e);
     }

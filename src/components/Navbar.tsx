@@ -3,6 +3,7 @@ import { useFranchise } from '../context/FranchiseContext';
 import { ShieldCheck, Menu, RefreshCw, Calendar } from 'lucide-react';
 import type { ActiveModule } from '../types';
 import { NotificationBell } from './NotificationBell';
+import { normalizeAdminRole } from '../utils/roles';
 
 interface NavbarProps {
   onOpenMobileSidebar?: () => void;
@@ -153,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMobileSidebar }) => {
                 {currentAdmin.adminId}
               </p>
               <p className="text-[9px] text-emerald-400 font-semibold leading-none mt-0.5">
-                {currentAdmin.role || 'Admin In-Charge'}
+                {normalizeAdminRole(currentAdmin.role, currentAdmin.adminId)}
               </p>
             </div>
           </div>

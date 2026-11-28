@@ -19,7 +19,7 @@ import { ViolationEntryModal } from './modules/ViolationEntryModal';
 import { FranchiseDeactivationModal } from './modules/FranchiseDeactivationModal';
 import { SystemAccessModal } from './modules/SystemAccessModal';
 import { AccountDashboard } from './modules/AccountDashboard';
-import { isHeadAdmin } from '../utils/roles';
+import { isHeadAdmin, normalizeAdminRole } from '../utils/roles';
 import { ShieldAlert } from 'lucide-react';
 
 export const Dashboard: React.FC = () => {
@@ -78,7 +78,7 @@ export const Dashboard: React.FC = () => {
                 </div>
                 <h2 className="text-xl font-bold text-slate-900 mb-2">Access Restricted</h2>
                 <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                  The <strong>User Management</strong> module is reserved for the <strong>Super Admin</strong>. Your current account role is <span className="font-semibold text-slate-800">[{currentAdmin.role || 'Staff'}]</span>.
+                  The <strong>User Management</strong> module is reserved for the <strong>Super Admin</strong>. Your current account role is <span className="font-semibold text-slate-800">[{normalizeAdminRole(currentAdmin.role, currentAdmin.adminId)}]</span>.
                 </p>
                 <button
                   type="button"

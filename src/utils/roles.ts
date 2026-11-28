@@ -35,6 +35,18 @@ export const isAuthorizedAdminRole = (role?: string): boolean => {
   return isSuperAdmin(r) || isStaff(r) || r === 'administrator' || r === 'admin';
 };
 
+/**
+ * Normalizes any admin role strictly to either "Super Admin" or "Staff".
+ * Completely eliminates any legacy or errant roles such as "Traffic Enforcer / Administrator".
+ */
+export const normalizeAdminRole = (adminOrRole?: any, fallbackAdminId?: string): 'Super Admin' | 'Staff' => {
+  if (!adminOrRole && !fallbackAdminId) return 'Staff';
+  if (isSuperAdmin(adminOrRole) || (fallbackAdminId && isSuperAdmin({ role: '', adminId: fallbackAdminId }))) {
+    return 'Super Admin';
+  }
+  return 'Staff';
+};
+
 // Backwards-compatible alias for existing imports
 export const isHeadAdmin = isSuperAdmin;
 
