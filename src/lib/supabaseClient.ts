@@ -4,7 +4,7 @@ import { normalizeAdminRole } from '../utils/roles';
 
 // Supabase configuration from environment variables
 const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || 'https://ynyjkwcjjfswcfzwgumv.supabase.co';
-const SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlueWprd2NqamZzd2NmendndW12Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY0NjQyOTMsImV4cCI6MjEwMjA0MDI5M30.ICWF8vCJ_8xJVzXS5yQkhUNF4h_oHjeSMsRmaaX5XdU';
+const SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || (import.meta as any).env?.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_K5LYCEIQ08mG7tYgSiOVQg_ADuQKyII';
 
 const getHeaders = () => ({
   'Content-Type': 'application/json',
