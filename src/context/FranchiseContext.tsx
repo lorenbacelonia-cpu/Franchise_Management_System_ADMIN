@@ -1495,6 +1495,11 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const newOperatorAddress = driverData.operatorAddress ?? driverData.residentialAddress ?? driverData.ownerAddress ?? driverData.address ?? target?.operatorAddress;
     const newDriverAddress = driverData.driverAddress ?? target?.driverAddress;
 
+    const resolvedExpDate = driverData.expirationDate || target?.expirationDate;
+    const resolvedStatus = driverData.status ?? target?.status;
+    const resolvedTouristGuide = driverData.touristGuide ?? target?.touristGuide;
+    const resolvedDriverPhoto = driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto;
+
     const updatedQrPayload = target
       ? buildPermanentQrPayload({
         ...target,
@@ -1505,6 +1510,10 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         routeParada: driverData.routeParada ?? target.routeParada,
         cityPlateNumber: driverData.cityPlateNumber || target.cityPlateNumber,
         mtopNumber: driverData.cityPlateNumber || target.mtopNumber,
+        expirationDate: resolvedExpDate,
+        status: resolvedStatus,
+        touristGuide: resolvedTouristGuide,
+        driverPhoto: resolvedDriverPhoto,
       })
       : undefined;
 
@@ -1516,14 +1525,23 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       operator_address: newOperatorAddress,
       driver_name: newDriverName,
       driver_address: newDriverAddress,
-      driver_photo: driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto,
+      driver_photo: resolvedDriverPhoto,
       fare_matrix: driverData.fareMatrix ?? target?.fareMatrix,
       license_no: driverData.licenseNo,
       contact_number: newOperatorContact,
       residential_address: newOperatorAddress,
       availability: driverData.availability,
-      status: driverData.status ?? target?.status,
+      status: resolvedStatus,
       qr_payload: updatedQrPayload,
+      expiration_date: resolvedExpDate,
+      route_parada: driverData.routeParada ?? target?.routeParada,
+      tourist_guide: resolvedTouristGuide,
+      model_make: driverData.modelMake || driverData.makeModel || target?.modelMake,
+      color: driverData.color || target?.color,
+      receipt_number: driverData.receiptNumber || driverData.orNumber || target?.receiptNumber,
+      payment_date: driverData.paymentDate || target?.paymentDate,
+      amount_paid: driverData.amountPaid ?? target?.amountPaid,
+      vehicle_category: cat,
     }, cat);
 
     setFranchises(prev => {
