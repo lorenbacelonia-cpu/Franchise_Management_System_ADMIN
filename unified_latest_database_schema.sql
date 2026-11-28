@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS public.franchise_records_tricycle_admin (
     route_parada VARCHAR(100) DEFAULT 'Sua-Igot 24 Tabaco',
     tourist_guide VARCHAR(10) DEFAULT 'Yes',
     availability VARCHAR(50) DEFAULT 'Available / On-Duty',
-    status VARCHAR(30) DEFAULT 'Active' CHECK (status IN ('Active', 'Pending Renewal', 'Deactivated', 'Under Review')),
+    status VARCHAR(30) DEFAULT 'Active' CHECK (status IN ('Active', 'Pending Renewal', 'Expired', 'Deactivated', 'Under Review', 'Suspended')),
     
     -- Fare Adjustment Matrix & Standard Fare
     fare_matrix JSONB DEFAULT '[]'::jsonb,
@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS public.franchise_records_pedicab_admin (
     route_parada VARCHAR(100) DEFAULT 'Centro - Public Market',
     tourist_guide VARCHAR(10) DEFAULT 'Yes',
     availability VARCHAR(50) DEFAULT 'Available / On-Duty',
-    status VARCHAR(30) DEFAULT 'Active' CHECK (status IN ('Active', 'Pending Renewal', 'Deactivated', 'Under Review')),
+    status VARCHAR(30) DEFAULT 'Active' CHECK (status IN ('Active', 'Pending Renewal', 'Expired', 'Deactivated', 'Under Review', 'Suspended')),
     
     -- Fare Adjustment Matrix & Standard Fare
     fare_matrix JSONB DEFAULT '[]'::jsonb,
@@ -261,6 +261,44 @@ CREATE INDEX IF NOT EXISTS idx_records_tricycle_plate ON public.franchise_record
 CREATE INDEX IF NOT EXISTS idx_records_tricycle_mtop ON public.franchise_records_tricycle_admin (mtop_number);
 CREATE INDEX IF NOT EXISTS idx_records_pedicab_plate ON public.franchise_records_pedicab_admin (city_plate_number);
 CREATE INDEX IF NOT EXISTS idx_records_pedicab_mtop ON public.franchise_records_pedicab_admin (mtop_number);
+
+-- 2.3 Automatic Franchise Expiration Function & Triggers (1-Year Validity Cycle)
+-- Automatically marks units as 'Pending Renewal' / 'Expired' when expiration_date has passed today
+CREATE OR REPLACE FUNCTION public.sync_expired_franchises()
+RETURNS trigger AS $$
+BEGIN
+    IF NEW.expiration_date IS NOT NULL AND NEW.expiration_date < CURRENT_DATE AND NEW.status = 'Active' THEN
+        NEW.status := 'Pending Renewal';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_sync_expired_tricycle ON public.franchise_records_tricycle_admin;
+CREATE TRIGGER trg_sync_expired_tricycle
+    BEFORE INSERT OR UPDATE ON public.franchise_records_tricycle_admin
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_expired_franchises();
+
+DROP TRIGGER IF EXISTS trg_sync_expired_pedicab ON public.franchise_records_pedicab_admin;
+CREATE TRIGGER trg_sync_expired_pedicab
+    BEFORE INSERT OR UPDATE ON public.franchise_records_pedicab_admin
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_expired_franchises();
+
+-- Maintenance routine to bulk-update existing past-expiry records
+CREATE OR REPLACE FUNCTION public.check_and_update_expired_franchises()
+RETURNS void AS $$
+BEGIN
+    UPDATE public.franchise_records_tricycle_admin
+    SET status = 'Pending Renewal'
+    WHERE expiration_date < CURRENT_DATE AND status = 'Active';
+
+    UPDATE public.franchise_records_pedicab_admin
+    SET status = 'Pending Renewal'
+    WHERE expiration_date < CURRENT_DATE AND status = 'Active';
+END;
+$$ LANGUAGE plpgsql;
 
 -- ==============================================================================
 -- 3. DEDICATED DRIVER PHOTOS TABLE (HIGH-SPEED SCANNER LOOKUP)

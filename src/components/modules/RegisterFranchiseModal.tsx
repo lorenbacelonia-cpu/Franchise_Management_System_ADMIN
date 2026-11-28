@@ -994,15 +994,23 @@ export const RegisterFranchiseModal: React.FC = () => {
 
             {/* Expiration Date */}
             <div>
-              <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
-                Expiration Date
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[13px] font-bold text-slate-800">
+                  Expiration Date
+                </label>
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                  Automatic 1-Year Validity
+                </span>
+              </div>
               <input
                 type="date"
                 value={expirationDate}
                 onChange={(e) => setExpirationDate(e.target.value)}
                 className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all cursor-pointer"
               />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Auto-calculated to exactly 1 year from registration. When 1 year elapses, the system automatically transitions the permit to Expired (Pending Renewal) across both the Admin Portal and Mobile Web.
+              </p>
             </div>
 
             {/* Official Receipt & Payment Details */}
@@ -1040,7 +1048,17 @@ export const RegisterFranchiseModal: React.FC = () => {
                     type="date"
                     required
                     value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
+                    onChange={(e) => {
+                      const newPayDate = e.target.value;
+                      setPaymentDate(newPayDate);
+                      if (newPayDate) {
+                        const d = new Date(newPayDate);
+                        if (!isNaN(d.getTime())) {
+                          d.setFullYear(d.getFullYear() + 1);
+                          setExpirationDate(d.toISOString().split('T')[0]);
+                        }
+                      }
+                    }}
                     className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all cursor-pointer"
                   />
                 </div>
