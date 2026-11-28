@@ -247,7 +247,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     franchise_records: 0,
     reports: 0,
     violation_entry: 0,
-    deactivation: 0,
     system_access: 0,
     account: 0,
   });
@@ -1522,11 +1521,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const newOperatorAddress = driverData.operatorAddress ?? driverData.residentialAddress ?? driverData.ownerAddress ?? driverData.address ?? target?.operatorAddress;
     const newDriverAddress = driverData.driverAddress ?? target?.driverAddress;
 
-    const resolvedExpDate = driverData.expirationDate || target?.expirationDate || '2027-01-15';
-    const resolvedStatus = driverData.status ?? target?.status ?? 'Active';
-    const resolvedTouristGuide = driverData.touristGuide ?? target?.touristGuide;
-    const resolvedDriverPhoto = driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto;
-
     const updatedQrPayload = target
       ? buildPermanentQrPayload({
         ...target,
@@ -1956,7 +1950,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       (unseenChanges.qr_scanner || 0) +
       (unseenChanges.driver_registry || 0) +
       (unseenChanges.reports || 0) +
-      (unseenChanges.deactivation || 0) +
       (unseenChanges.register || 0),
     register: unseenChanges.register || 0,
     renewal: expiredDriversCount,
@@ -1965,7 +1958,6 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     franchise_records: unseenChanges.franchise_records || 0,
     reports: unseenChanges.reports || 0,
     violation_entry: totalUnfinishedViolationsAndReports,
-    deactivation: unseenChanges.deactivation || 0,
     system_access: unseenChanges.system_access || 0,
     account: 0,
   };
