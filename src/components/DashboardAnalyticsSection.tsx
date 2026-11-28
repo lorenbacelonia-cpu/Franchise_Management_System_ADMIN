@@ -32,7 +32,6 @@ export const DashboardAnalyticsSection: React.FC = () => {
   const activeUnits = targetFranchises.filter(f => f.status === 'Active').length;
   const expiredUnits = targetFranchises.filter(f => f.status === 'Expired').length;
   const pendingUnits = targetFranchises.filter(f => f.status === 'Pending Renewal').length;
-  const complianceRate = totalUnits > 0 ? ((activeUnits / totalUnits) * 100).toFixed(1) : '100.0';
 
   // Tricycle & Pedicab breakdown
   const tricycleCount = franchises.filter(f => f.vehicleCategory === 'Tricycle').length;
@@ -252,14 +251,14 @@ export const DashboardAnalyticsSection: React.FC = () => {
               ? 'border-emerald-600 ring-2 ring-emerald-500/30 shadow-xs'
               : 'border-emerald-200/80 hover:border-emerald-400'
           }`}
-          title="Click to inspect active compliance breakdown"
+          title="Click to inspect active fleet breakdown"
         >
           <p className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
-            Compliance Rate
+            Active Fleet
           </p>
           <div className="mt-1 flex items-baseline space-x-2">
-            <span className="text-2xl font-black text-emerald-800">{complianceRate}%</span>
-            <span className="text-[11px] font-semibold text-emerald-700">active</span>
+            <span className="text-2xl font-black text-emerald-800">{activeUnits}</span>
+            <span className="text-[11px] font-semibold text-emerald-700">units</span>
           </div>
           <p className="text-[10px] text-emerald-700 mt-1">
             {activeUnits} operational units on route
@@ -360,7 +359,7 @@ export const DashboardAnalyticsSection: React.FC = () => {
                 Fleet &amp; Status Breakdown
               </h3>
               <p className="text-[11px] text-slate-500">
-                {pieMode === 'fleet' ? 'Tricycle vs Pedicab proportion' : 'Compliance status distribution'}
+                {pieMode === 'fleet' ? 'Tricycle vs Pedicab proportion' : 'Permit status distribution'}
               </p>
             </div>
 

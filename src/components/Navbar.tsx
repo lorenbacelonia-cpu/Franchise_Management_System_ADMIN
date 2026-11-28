@@ -40,7 +40,7 @@ const MODULE_TITLES: Record<ActiveModule, { title: string; subtitle: string }> =
   },
   reports: {
     title: 'Reports and Analysis',
-    subtitle: 'Live regulatory compliance metrics and official printable PDF reports',
+    subtitle: 'Live regulatory metrics and official printable PDF reports',
   },
   deactivation: {
     title: 'Franchise Deactivation',

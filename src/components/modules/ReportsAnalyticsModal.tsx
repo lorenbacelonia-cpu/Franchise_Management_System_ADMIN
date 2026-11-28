@@ -4,7 +4,6 @@ import React, { useMemo, useState } from 'react';
 import { useFranchise } from '../../context/FranchiseContext';
 import {
   CheckCircle2,
-  ShieldCheck,
   Printer,
   Calendar,
   Search,
@@ -52,7 +51,6 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
   const totalUnits = filteredFranchises.length;
   const isUnitActive = (f: FranchiseRecord) => resolveFranchiseStatus(f.status, f.expirationDate) === 'Active';
   const activeUnits = filteredFranchises.filter(isUnitActive).length;
-  const complianceRate = totalUnits > 0 ? ((activeUnits / totalUnits) * 100).toFixed(1) : '100.0';
 
   // Tricycle and Pedicab counts
   const tricycleCount = filteredFranchises.filter(f => f.vehicleCategory === 'Tricycle').length;
@@ -284,7 +282,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Please allow popups to generate the official compliance report.');
+      alert('Please allow popups to generate the official report.');
       return;
     }
 
@@ -313,7 +311,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Tabaco City TRD - Official Franchise Compliance & Active Fleet Report</title>
+        <title>Tabaco City TRD - Official Franchise & Active Fleet Report</title>
         <style>
           @page { size: A4 portrait; margin: 15mm; }
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 12px; }
@@ -321,7 +319,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
           .header h1 { font-size: 16px; margin: 0; text-transform: uppercase; letter-spacing: 1px; color: #0f172a; }
           .header h2 { font-size: 13px; margin: 4px 0; color: #047857; font-weight: 800; }
           .header p { font-size: 10px; margin: 2px 0; color: #64748b; }
-          .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+          .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
           .meta-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; }
           .meta-card .num { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
           .meta-card .lbl { font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 600; }
@@ -338,7 +336,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
         <div class="header">
           <h1>Republic of the Philippines</h1>
           <h2>City Government of Tabaco • Transportation Regulation Division</h2>
-          <p>Official Active Fleet &amp; Franchise Compliance Master Report</p>
+          <p>Official Active Fleet &amp; Franchise Master Report</p>
           <p>Generated on: ${reportDate}</p>
         </div>
 
@@ -354,10 +352,6 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
           <div class="meta-card">
             <div class="lbl">Active Pedicabs</div>
             <div class="num" style="color: #0284c7;">${activePedicabCount}</div>
-          </div>
-          <div class="meta-card">
-            <div class="lbl">Compliance Rate</div>
-            <div class="num" style="color: #0f172a;">${complianceRate}%</div>
           </div>
         </div>
 
@@ -401,20 +395,8 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
       {/* Main Content Card */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-6">
         {/* Top KPI row (100% DYNAMIC FROM DATABASE) */}
-        <div className="sm:sticky sm:top-[72px] z-20 bg-white/95 backdrop-blur-md -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 -my-2 border-y border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 shadow-xs">
-          {/* 1. Active Compliance Rate */}
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
-              <span>Compliance Rate</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            </div>
-            <p className="text-2xl font-black text-slate-900">{complianceRate}%</p>
-            <p className="text-[11px] text-emerald-600 font-medium mt-1">
-              {activeUnits} active of {totalUnits} total units
-            </p>
-          </div>
-
-          {/* 2. Total Active Units */}
+        <div className="sm:sticky sm:top-[72px] z-20 bg-white/95 backdrop-blur-md -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 -my-2 border-y border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 shadow-xs">
+          {/* 1. Total Active Units */}
           <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
             <div className="flex items-center justify-between text-emerald-700 text-xs font-semibold mb-1">
               <span>Total Active Units</span>
@@ -426,7 +408,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
             </p>
           </div>
 
-          {/* 3. Total Registered Units */}
+          {/* 2. Total Registered Units */}
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
               <span>Total Fleet Registry</span>
@@ -572,7 +554,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
                   </span>
                 </h4>
                 <p className="text-xs text-slate-500">
-                  Complete official list of all active, compliant and operating Tricycle and Pedicab franchises
+                  Complete official list of all active and operating Tricycle and Pedicab franchises
                 </p>
               </div>
             </div>
@@ -1053,7 +1035,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
             </div>
             <div>
               <p className="text-xs font-bold text-slate-900">
-                Official Compliance &amp; Active Fleet Printout
+                Official Fleet &amp; Active Records Printout
               </p>
               <p className="text-[11px] text-slate-500">
                 Formatted for legal document archiving, Mayor&apos;s office submission &amp; regulatory review

@@ -382,7 +382,7 @@ export const LoginScreen: React.FC = () => {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-white">Executive Dashboard</h4>
-                  <p className="text-[11px] text-slate-400">Live fleet telemetry & compliance analytics</p>
+                  <p className="text-[11px] text-slate-400">Live fleet telemetry &amp; fleet analytics</p>
                 </div>
               </div>
 

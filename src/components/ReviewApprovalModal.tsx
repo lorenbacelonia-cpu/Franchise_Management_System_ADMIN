@@ -181,7 +181,7 @@ export const ReviewApprovalModal: React.FC = () => {
             <FileCheck className="h-6 w-6" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-bold">Inline Document &amp; Compliance Review</h3>
+            <h3 className="text-base sm:text-lg font-bold">Inline Document &amp; Application Review</h3>
             <p className="text-xs text-slate-300">
               Application ID: {selectedReview.id} • {selectedReview.vehicleCategory}
             </p>
