@@ -1,4 +1,5 @@
 {
+  "name": "fms-admin",
   "rewrites": [
     {
       "source": "/((?!api/).*)",
