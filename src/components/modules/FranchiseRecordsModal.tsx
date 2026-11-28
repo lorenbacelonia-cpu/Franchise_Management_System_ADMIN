@@ -1206,7 +1206,27 @@ export const FranchiseRecordsModal: React.FC = () => {
                       )}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-800">{item.ownerName || item.operatorName}</td>
-                    <td className="px-4 py-3.5 text-slate-700">{item.driverName}</td>
+                    <td className="px-4 py-3.5 text-slate-700">
+                        <div className="flex items-center space-x-2.5">
+                          {item.driverPhoto ? (
+                            <img
+                              src={item.driverPhoto}
+                              alt={item.driverName}
+                              className="h-8 w-8 rounded-full object-cover border-2 border-emerald-400 shadow-2xs shrink-0"
+                            />
+                          ) : (
+                            <div className="h-8 w-8 rounded-full bg-slate-100 border border-slate-200 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
+                              {(item.driverName || 'D').charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 truncate">{item.driverName}</p>
+                            {item.driverLicenseNo && item.driverLicenseNo !== 'Verified' && (
+                              <p className="text-[10px] text-slate-400 font-mono truncate">Lic: {item.driverLicenseNo}</p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
                     <td className="px-4 py-3.5 text-slate-600 font-medium">{item.routeParada || '—'}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className={

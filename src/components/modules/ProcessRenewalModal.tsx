@@ -1588,9 +1588,18 @@ export const ProcessRenewalModal: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-800">
                         <div>{item.operatorName}</div>
-                        <p className="text-[11px] text-slate-500 font-normal">
-                          Driver: {item.driverName}
-                        </p>
+                        <div className="flex items-center space-x-1.5 mt-0.5">
+                          {item.driverPhoto ? (
+                            <img
+                              src={item.driverPhoto}
+                              alt={item.driverName}
+                              className="h-4 w-4 rounded-full object-cover border border-emerald-400 shrink-0"
+                            />
+                          ) : null}
+                          <p className="text-[11px] text-slate-500 font-normal truncate">
+                            Driver: {item.driverName}
+                          </p>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600">
                         {(() => {
