@@ -275,3 +275,55 @@ export function buildLegacyTextQrPayload(f: FranchiseRecord): string {
     `Security: OFFICIAL PERMANENT QR BADGE`
   ].join('\n');
 }
+
+/**
+ * Automatically generates a standardized municipal TRD application number (e.g. APP-2026-102).
+ * If a plate/MTOP number is provided, extracts its numeric part for clean alignment (e.g. T-102 -> APP-2026-102).
+ * Otherwise finds the next sequential number for the current calendar year or uses a clean random 3-digit number.
+ */
+export function generateAutomaticApplicationNo(
+  existingRecords?: { applicationNo?: string; cityPlateNumber?: string; mtopNumber?: string }[],
+  preferredPlate?: string,
+  isRenewal: boolean = false
+): string {
+  const currentYear = new Date().getFullYear();
+  const prefix = isRenewal ? `APP-REN-${currentYear}-` : `APP-${currentYear}-`;
+
+  // 1. If preferred plate is provided (e.g. "T-102", "P-045"), extract digits
+  if (preferredPlate) {
+    const digits = preferredPlate.replace(/\D/g, '');
+    if (digits) {
+      const candidate = `${prefix}${digits.padStart(3, '0')}`;
+      const isTaken = existingRecords?.some(
+        r => r.applicationNo?.trim().toUpperCase() === candidate.toUpperCase()
+      );
+      if (!isTaken) {
+        return candidate;
+      }
+    }
+  }
+
+  // 2. Find highest existing sequential number for the current year
+  let maxSeq = 0;
+  if (existingRecords && existingRecords.length > 0) {
+    const checkPrefix = `APP-${currentYear}-`;
+    existingRecords.forEach(r => {
+      const app = (r.applicationNo || '').trim().toUpperCase();
+      if (app.startsWith(checkPrefix)) {
+        const numPart = parseInt(app.replace(checkPrefix, '').replace(/\D/g, ''), 10);
+        if (!isNaN(numPart) && numPart > maxSeq && numPart < 10000) {
+          maxSeq = numPart;
+        }
+      }
+    });
+  }
+
+  if (maxSeq > 0) {
+    const nextSeq = (maxSeq + 1).toString().padStart(3, '0');
+    return `${prefix}${nextSeq}`;
+  }
+
+  // 3. Fallback: APP-YYYY-101 or clean 3-digit
+  const randNum = Math.floor(100 + Math.random() * 900);
+  return `${prefix}${randNum}`;
+}

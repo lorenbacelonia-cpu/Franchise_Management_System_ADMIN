@@ -41,6 +41,7 @@ import {
   type ExpiryFilterMode,
 } from '../../utils/expiryNotificationService';
 import { printRenewalSlip } from '../../utils/printUtils';
+import { generateAutomaticApplicationNo } from '../../utils/fareUtils';
 
 function computeDefaultNextExpiry(currentExpiry?: string): string {
   const today = new Date();
@@ -77,11 +78,6 @@ function computeDefaultNextExpiry(currentExpiry?: string): string {
     return candidate;
   }
   return `${nextYear}-01-15`;
-}
-
-function generateNewApplicationNo(): string {
-  const year = new Date().getFullYear();
-  return `APP-${year}-${Math.floor(100 + Math.random() * 900)}`;
 }
 
 export const ProcessRenewalModal: React.FC = () => {
@@ -188,7 +184,7 @@ export const ProcessRenewalModal: React.FC = () => {
     setSelectedForReminder(null); // dismiss reminder if open
     setSelectedForRenewal(item);
     setRenewalExpiryDate(computeDefaultNextExpiry(item.expirationDate));
-    setRenewalApplicationNo(item.applicationNo || generateNewApplicationNo());
+    setRenewalApplicationNo(generateAutomaticApplicationNo(franchises, item.cityPlateNumber || item.mtopNumber, true));
     setRenewalOrNumber(item.orNumber || item.receiptNumber || '');
     setRenewalPaymentDate(new Date().toISOString().split('T')[0]);
     setRenewalAmountPaid(item.amountPaid !== undefined && item.amountPaid !== null ? String(item.amountPaid) : (item.vehicleCategory === 'Pedicab' ? '250.00' : '450.00'));
@@ -1104,7 +1100,7 @@ export const ProcessRenewalModal: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setRenewalApplicationNo(generateNewApplicationNo())}
+                    onClick={() => setRenewalApplicationNo(generateAutomaticApplicationNo(franchises, selectedForRenewal?.cityPlateNumber || selectedForRenewal?.mtopNumber, true))}
                     className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                   >
                     Generate

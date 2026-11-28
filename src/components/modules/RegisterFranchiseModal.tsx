@@ -18,9 +18,10 @@ import {
   Camera,
   Upload,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import { formatTitleCase, formatCodeUpper } from '../../utils/formatters';
-import { cleanFare, getDefaultFareMatrix, buildPermanentQrPayload, formatExpDate } from '../../utils/fareUtils';
+import { cleanFare, getDefaultFareMatrix, buildPermanentQrPayload, formatExpDate, generateAutomaticApplicationNo } from '../../utils/fareUtils';
 import { downloadFranchiseDocx } from '../../utils/docxExport';
 import { generateQrDataUrl } from '../../utils/qrGenerator';
 
@@ -61,6 +62,7 @@ export const RegisterFranchiseModal: React.FC = () => {
 
   // Right Column - Franchise & Unit Details
   const [applicationNo, setApplicationNo] = useState('');
+  const [isManualAppNo, setIsManualAppNo] = useState(false);
   const [modelMake, setModelMake] = useState('');
   const [color, setColor] = useState('');
   const [touristGuide, setTouristGuide] = useState<'Yes' | 'No'>('No');
@@ -116,6 +118,13 @@ export const RegisterFranchiseModal: React.FC = () => {
       setFareMatrix(defaultRows);
     }
   }, [vehicleCategory]);
+
+  // Auto-generate application number when modal is active or plate/franchises change
+  useEffect(() => {
+    if (!isManualAppNo) {
+      setApplicationNo(generateAutomaticApplicationNo(franchises, cityPlateNo));
+    }
+  }, [franchises, cityPlateNo, isManualAppNo]);
 
   if (activeModule !== 'register') return null;
 
@@ -173,7 +182,8 @@ export const RegisterFranchiseModal: React.FC = () => {
     setModelMake('');
     setColor('');
     setCityPlateNo('');
-    setApplicationNo('');
+    setIsManualAppNo(false);
+    setApplicationNo(generateAutomaticApplicationNo(franchises));
     setReceiptNumber('');
     setParadaRoute('');
     const nextYear = new Date();
@@ -815,14 +825,38 @@ export const RegisterFranchiseModal: React.FC = () => {
             {/* Application No. & Vehicle Type */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
-                  Application No.
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[13px] font-bold text-slate-800">
+                    Application No. *
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                      <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
+                      <span>{isManualAppNo ? 'Custom' : 'Auto'}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsManualAppNo(false);
+                        setApplicationNo(generateAutomaticApplicationNo(franchises, cityPlateNo));
+                      }}
+                      className="p-1 text-slate-500 hover:text-emerald-700 hover:bg-slate-200/80 rounded transition-colors cursor-pointer"
+                      title="Regenerate automatic application number"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
                 <input
                   type="text"
+                  required
                   value={applicationNo}
-                  onChange={(e) => setApplicationNo(e.target.value)}
-                  className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  onChange={(e) => {
+                    setApplicationNo(e.target.value.toUpperCase());
+                    setIsManualAppNo(Boolean(e.target.value.trim()));
+                  }}
+                  placeholder="e.g. APP-2026-102"
+                  className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all uppercase"
                 />
               </div>
 
@@ -945,7 +979,13 @@ export const RegisterFranchiseModal: React.FC = () => {
                   type="text"
                   required
                   value={cityPlateNo}
-                  onChange={(e) => setCityPlateNo(formatCodeUpper(e.target.value))}
+                  onChange={(e) => {
+                    const formatted = formatCodeUpper(e.target.value);
+                    setCityPlateNo(formatted);
+                    if (!isManualAppNo) {
+                      setApplicationNo(generateAutomaticApplicationNo(franchises, formatted));
+                    }
+                  }}
                   className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                 />
               </div>

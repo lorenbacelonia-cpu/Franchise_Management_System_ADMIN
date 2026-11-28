@@ -19,7 +19,7 @@ import type {
 } from '../types';
 import { isAuthorizedAdminRole, isSuperAdmin, normalizeAdminRole } from '../utils/roles';
 import { sendDriverSuspensionNotification } from '../utils/expiryNotificationService';
-import { buildPermanentQrPayload, cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../utils/fareUtils';
+import { buildPermanentQrPayload, cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired, generateAutomaticApplicationNo } from '../utils/fareUtils';
 import type { DateFilterState } from '../utils/dateFilter';
 import {
   fetchFranchiseRecordsFromSupabase,
@@ -1130,8 +1130,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const initialStatus = resolveFranchiseStatus('Active', data.expirationDate);
 
+    const resolvedAppNo = data.applicationNo && data.applicationNo.trim()
+      ? data.applicationNo.trim()
+      : generateAutomaticApplicationNo(franchises, data.cityPlateNumber || data.mtopNumber);
+
     let newRecord: FranchiseRecord = {
       ...data,
+      applicationNo: resolvedAppNo,
       id,
       vehicleCategory: targetCategory,
       fareMatrix: resolvedMatrix,
@@ -1307,7 +1312,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const renewFranchise = async (id: string, renewalData?: { newExpiry?: string; applicationNo?: string; orNumber?: string; amountPaid?: number }) => {
     const target = franchises.find(f => f.id === id);
     const newExpiry = renewalData?.newExpiry || '2027-01-15';
-    const newAppNo = renewalData?.applicationNo?.trim() || target?.applicationNo || `APP-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const newAppNo = renewalData?.applicationNo?.trim() || generateAutomaticApplicationNo(franchises, target?.cityPlateNumber || target?.mtopNumber, true);
     const resolvedStatus = resolveFranchiseStatus('Active', newExpiry);
 
     if (target) {
