@@ -374,7 +374,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Cross-browser synchronization: fetch all registered admin accounts strictly from Supabase on mount
   useEffect(() => {
     fetchAdminAccountsFromSupabase().then(dbAdmins => {
-      if (Array.isArray(dbAdmins) && dbAdmins.length > 0) {
+      if (Array.isArray(dbAdmins)) {
         const sanitized = dbAdmins.map(a => ({
           ...a,
           role: normalizeAdminRole(a.role, a.adminId)
@@ -504,18 +504,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch (e) {
       console.warn('Error reading activity logs from localStorage:', e);
     }
-    return [
-      {
-        id: 'act-init-1',
-        adminId: 'ADMIN',
-        adminName: 'TRD Admin Officer',
-        action: 'System Access & Authentication Initiated',
-        details: 'Admin portal established secure connection to Tabaco City TRD cloud database.',
-        module: 'system',
-        category: 'Auth',
-        createdAt: new Date().toISOString()
-      }
-    ];
+    return [];
   });
 
   const logAdminActivity = useCallback((
@@ -651,29 +640,17 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     let dbAdmins: AdminAccount[] = [];
     try {
       dbAdmins = await fetchAdminAccountsFromSupabase();
-      if (Array.isArray(dbAdmins) && dbAdmins.length > 0) {
-        setRegisteredAdmins(prev => {
-          const merged = [...dbAdmins];
-          for (const p of prev) {
-            if (!merged.some(m => m.adminId.toLowerCase() === p.adminId.toLowerCase() || (m.email && p.email && m.email.toLowerCase() === p.email.toLowerCase()))) {
-              merged.push(p);
-            }
-          }
-          try {
-            localStorage.setItem(STORAGE_KEY_REGISTERED_ADMINS, JSON.stringify(merged));
-          } catch { }
-          return merged;
-        });
+      if (Array.isArray(dbAdmins)) {
+        setRegisteredAdmins(dbAdmins);
+        try {
+          localStorage.setItem(STORAGE_KEY_REGISTERED_ADMINS, JSON.stringify(dbAdmins));
+        } catch { }
       }
     } catch (err) {
       console.warn('Real-time database admin lookup notice:', err);
     }
 
-    const adminMap = new Map<string, AdminAccount>();
-    for (const a of [...dbAdmins, ...registeredAdmins]) {
-      if (a && a.adminId) adminMap.set(a.adminId.toUpperCase(), a);
-    }
-    const allAdmins = Array.from(adminMap.values());
+    const allAdmins = Array.isArray(dbAdmins) && dbAdmins.length > 0 ? dbAdmins : registeredAdmins;
 
     // 2. Strict exact match on Admin ID or Email against database
     const matched = allAdmins.find(a =>
@@ -1027,16 +1004,11 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         fetchAdminActivityLogsFromSupabase()
       ]);
 
-      if (Array.isArray(dbActivityLogs) && dbActivityLogs.length > 0) {
-        setActivityLogs(prev => {
-          const ids = new Set(prev.map(p => p.id));
-          const newFromDb = dbActivityLogs.filter(d => !ids.has(d.id));
-          const merged = [...newFromDb, ...prev].slice(0, 200);
-          try {
-            localStorage.setItem(STORAGE_KEY_ACTIVITY_LOGS, JSON.stringify(merged));
-          } catch { }
-          return merged;
-        });
+      if (Array.isArray(dbActivityLogs)) {
+        setActivityLogs(dbActivityLogs);
+        try {
+          localStorage.setItem(STORAGE_KEY_ACTIVITY_LOGS, JSON.stringify(dbActivityLogs));
+        } catch { }
       }
 
       // Synchronize live admin accounts from database across all browsers
