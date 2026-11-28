@@ -1725,6 +1725,8 @@ export async function saveEnforcerAccountInSupabase(enforcer: {
 
     const payload: any = {
       username: cleanBadge,
+      badge_number: cleanBadge,
+      assigned_area: enforcer.assignedArea || 'Tabaco City',
       fullname: storedFullname,
       password: enforcer.password || 'enforcer123'
     };
