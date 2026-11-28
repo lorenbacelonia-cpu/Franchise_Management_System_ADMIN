@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useFranchise } from '../../context/FranchiseContext';
 import type { FranchiseRecord, FranchiseTransactionItem } from '../../types';
@@ -54,6 +54,37 @@ export const FranchiseRecordsModal: React.FC = () => {
   // Inline Action States (all actions happen right on this page without moving to another portal)
   const [inlineQrUnitId, setInlineQrUnitId] = useState<string | null>(null);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
+
+  // Refs for smooth scroll-up to details view
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const qrRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll up to view details when requested from the table below
+  useEffect(() => {
+    if (viewDetailsRecord) {
+      const timer = setTimeout(() => {
+        if (detailsRef.current) {
+          detailsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [viewDetailsRecord]);
+
+  useEffect(() => {
+    if (inlineQrUnitId) {
+      const timer = setTimeout(() => {
+        if (qrRef.current) {
+          qrRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [inlineQrUnitId]);
 
   if (activeModule !== 'franchise_records') return null;
 
@@ -596,7 +627,7 @@ export const FranchiseRecordsModal: React.FC = () => {
 
       {/* INLINE PANEL 1: Live QR Preview, Download Word & Print 1-Page Badge (No moving to QR Scanner portal!) */}
       {inlineQrUnit && (
-        <div className="bg-white rounded-3xl p-6 border-2 border-emerald-500/40 shadow-md space-y-4 animate-fadeIn">
+        <div ref={qrRef} className="bg-white rounded-3xl p-6 border-2 border-emerald-500/40 shadow-md space-y-4 animate-fadeIn">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center space-x-2.5">
               <QrCode className="h-5 w-5 text-emerald-600" />
@@ -694,7 +725,7 @@ export const FranchiseRecordsModal: React.FC = () => {
 
       {/* VIEW DETAILS MODAL: Full Driver/Operator Profile & Previous Transaction History */}
       {viewDetailsRecord && (
-        <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden animate-fadeIn space-y-4">
+        <div ref={detailsRef} className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden animate-fadeIn space-y-4">
           <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <div className="h-9 w-9 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -1257,7 +1288,10 @@ export const FranchiseRecordsModal: React.FC = () => {
                         {/* VIEW DETAILS & PREVIOUS TRANSACTIONS BUTTON */}
                         <button
                           type="button"
-                          onClick={() => setViewDetailsRecord(item)}
+                          onClick={() => {
+                            setViewDetailsRecord(item);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
                           className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 whitespace-nowrap shadow-2xs"
                           title="View complete driver profile, operator details, and transaction history"
                         >
@@ -1268,7 +1302,10 @@ export const FranchiseRecordsModal: React.FC = () => {
                         {item.hasPermanentQr && (
                           <button
                             type="button"
-                            onClick={() => handleToggleInlineQr(item.id)}
+                            onClick={() => {
+                              handleToggleInlineQr(item.id);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
                             className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${inlineQrUnitId === item.id
                               ? 'bg-slate-900 text-white border-slate-900'
                               : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'

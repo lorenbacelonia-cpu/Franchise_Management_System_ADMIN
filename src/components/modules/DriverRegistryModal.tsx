@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useFranchise } from '../../context/FranchiseContext';
 import type { FranchiseRecord, FranchiseStatus, VehicleCategory } from '../../types';
 import {
@@ -165,8 +165,25 @@ export const DriverRegistryModal: React.FC = () => {
   const endIndex = Math.min(startIndex + pageSize, filteredFranchises.length);
   const paginatedFranchises = filteredFranchises.slice(startIndex, endIndex);
 
+  const editFormRef = useRef<HTMLFormElement>(null);
+
+  // Auto-scroll up to edit details form when requested from below
+  useEffect(() => {
+    if (editingUnit) {
+      const timer = setTimeout(() => {
+        if (editFormRef.current) {
+          editFormRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [editingUnit]);
+
   const handleOpenEditModal = (item: FranchiseRecord) => {
     setEditingUnit(item);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     const opParsed = splitFullName(item.operatorName || item.ownerName);
     const drvParsed = splitFullName(item.driverName || item.beneficiaryName);
 
@@ -590,7 +607,7 @@ export const DriverRegistryModal: React.FC = () => {
 
       {/* Inline Edit Form Card — Layout Identical to Register Franchise */}
       {editingUnit && (
-        <form onSubmit={handleInitiateSave} className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-indigo-500/50 shadow-md space-y-6 animate-fadeIn">
+        <form ref={editFormRef} onSubmit={handleInitiateSave} className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-indigo-500/50 shadow-md space-y-6 animate-fadeIn">
           <div className="border-b border-slate-100 pb-4 flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center space-x-3">
               <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-200">
