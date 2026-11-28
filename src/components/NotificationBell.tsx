@@ -168,7 +168,7 @@ export const NotificationBell: React.FC = () => {
           vehicleCategory: c.vehicleCategory || 'Tricycle',
           plateOrMtop: c.cityPlateNumber || c.mtopNumber,
           date: c.incidentDate || 'Recent',
-          severity: c.status === 'Escalated' ? 'high' : 'medium',
+          severity: 'medium',
           targetData: c,
         });
       }

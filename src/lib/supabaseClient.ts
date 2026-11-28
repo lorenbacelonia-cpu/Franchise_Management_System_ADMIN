@@ -1206,12 +1206,11 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
         image: evidenceImg,
         filename: evidenceFile,
       };
-      // Resolve status: if admin_decision or status is Escalated or Resolved, honor it
+      // Resolve status: only 'Pending' or 'Resolved' exist in the system (legacy 'escalat' maps to 'Resolved')
       const rawStatus = (c.admin_decision || c.status || 'Pending').toString().trim();
-      const resolvedStatus = (
-        rawStatus.toLowerCase().includes('resolve') ? 'Resolved' :
-          rawStatus.toLowerCase().includes('escalat') ? 'Escalated' :
-            'Pending'
+      const resolvedStatus: 'Pending' | 'Resolved' = (
+        rawStatus.toLowerCase().includes('resolve') || rawStatus.toLowerCase().includes('escalat') ? 'Resolved' :
+          'Pending'
       );
 
       return {
@@ -1240,7 +1239,7 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
 /** 11. Update status of passenger complaint in Supabase and notify the reporter */
 export async function updatePassengerComplaintStatusInSupabase(
   id: string,
-  status: 'Pending' | 'Resolved' | 'Escalated',
+  status: 'Pending' | 'Resolved',
   details?: { complainantName?: string; cityPlateNumber?: string; issueType?: string; adminRemarks?: string }
 ) {
   try {

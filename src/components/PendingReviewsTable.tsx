@@ -32,7 +32,7 @@ const ComplaintChatPanel: React.FC<{
   complaint: PassengerComplaint;
   onClose: () => void;
   onDeleteRequest: (complaint: PassengerComplaint) => void;
-  onStatusUpdate?: (status: 'Pending' | 'Resolved' | 'Escalated') => void;
+  onStatusUpdate?: (status: 'Pending' | 'Resolved') => void;
 }> = ({ complaint, onClose, onDeleteRequest, onStatusUpdate }) => {
   const { updateComplaintStatus } = useFranchise();
   const [syncFeedback, setSyncFeedback] = useState<{ type: 'loading' | 'success'; message: string } | null>(null);
@@ -44,7 +44,7 @@ const ComplaintChatPanel: React.FC<{
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [complaint.chatMessages]);
 
-  const handleStatusChange = async (s: 'Pending' | 'Resolved' | 'Escalated') => {
+  const handleStatusChange = async (s: 'Pending' | 'Resolved') => {
     if (isUpdatingStatus) return;
     setIsUpdatingStatus(s);
     setSyncFeedback({
@@ -84,7 +84,6 @@ const ComplaintChatPanel: React.FC<{
   const statusColors: Record<string, string> = {
     'Pending': 'bg-amber-100 text-amber-800 border-amber-300',
     'Resolved': 'bg-emerald-100 text-emerald-800 border-emerald-300',
-    'Escalated': 'bg-rose-100 text-rose-800 border-rose-300',
   };
 
   const messages = complaint.chatMessages || [];
@@ -165,7 +164,7 @@ const ComplaintChatPanel: React.FC<{
           <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
             <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status:</span>
-              {(['Pending', 'Resolved', 'Escalated'] as const).map(s => {
+              {(['Pending', 'Resolved'] as const).map(s => {
                 const isLoadingThis = isUpdatingStatus === s;
                 const isCurrent = complaint.status === s;
                 return (
@@ -851,13 +850,11 @@ export const PendingReviewsTable: React.FC = () => {
 
   const statusBadge = (status: string) => {
     if (status === 'Resolved') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
-    if (status === 'Escalated') return 'bg-rose-100 text-rose-800 border border-rose-200';
     return 'bg-amber-100 text-amber-800 border border-amber-200';
   };
 
   const statusIcon = (status: string) => {
     if (status === 'Resolved') return <CheckCircle2 className="h-3 w-3" />;
-    if (status === 'Escalated') return <AlertTriangle className="h-3 w-3" />;
     return <Clock className="h-3 w-3" />;
   };
 

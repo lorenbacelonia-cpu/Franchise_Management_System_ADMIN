@@ -376,7 +376,7 @@ export const ViolationEntryModal: React.FC = () => {
     setReplyInput('');
   };
 
-  const handleReportStatusUpdate = async (complaintId: string, status: 'Pending' | 'Resolved' | 'Escalated') => {
+  const handleReportStatusUpdate = async (complaintId: string, status: 'Pending' | 'Resolved') => {
     const remark = adminNotes[complaintId] || replyInput.trim() || undefined;
     setSyncFeedback({
       type: 'loading',
@@ -529,7 +529,7 @@ export const ViolationEntryModal: React.FC = () => {
   };
 
   const violationStatusOptions = ['Pending', 'Settled'] as const;
-  const reportStatusOptions = ['Pending', 'Resolved', 'Escalated'] as const;
+  const reportStatusOptions = ['Pending', 'Resolved'] as const;
 
   const getViolationStatusStyle = (s: string) => {
     if (s === 'Settled') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
@@ -538,7 +538,6 @@ export const ViolationEntryModal: React.FC = () => {
 
   const getComplaintStatusStyle = (s: string) => {
     if (s === 'Resolved') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-    if (s === 'Escalated') return 'bg-purple-100 text-purple-800 border-purple-200';
     return 'bg-amber-100 text-amber-800 border-amber-200';
   };
 
@@ -777,7 +776,7 @@ export const ViolationEntryModal: React.FC = () => {
 
             {activeTab === 'reports' && (
               <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl text-xs">
-                {(['All', 'Pending', 'Resolved', 'Escalated'] as const).map(s => (
+                {(['All', 'Pending', 'Resolved'] as const).map(s => (
                   <button
                     key={s}
                     type="button"
@@ -1162,7 +1161,6 @@ export const ViolationEntryModal: React.FC = () => {
                               >
                                 {c.status === 'Resolved' && <CheckCircle2 className="h-3 w-3" />}
                                 {c.status === 'Pending' && <Clock className="h-3 w-3" />}
-                                {c.status === 'Escalated' && <ShieldAlert className="h-3 w-3" />}
                                 <span>{c.status}</span>
                               </span>
                             </td>
@@ -1243,7 +1241,6 @@ export const ViolationEntryModal: React.FC = () => {
                                           >
                                             {s === 'Resolved' && <CheckCircle2 className="h-3.5 w-3.5" />}
                                             {s === 'Pending' && <Clock className="h-3.5 w-3.5" />}
-                                            {s === 'Escalated' && <ShieldAlert className="h-3.5 w-3.5" />}
                                             <span>{s}</span>
                                           </button>
                                         ))}

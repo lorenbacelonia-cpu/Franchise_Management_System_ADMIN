@@ -129,7 +129,7 @@ interface FranchiseContextType {
   addViolation: (newViol: Omit<ViolationRecord, 'id' | 'dateSubmitted' | 'status'>) => Promise<void>;
   updateViolationStatus: (id: string, status: 'Pending' | 'Settled', remarks?: string) => Promise<void>;
   deleteViolation: (id: string, customReason?: string) => Promise<void>;
-  updateComplaintStatus: (id: string, status: 'Pending' | 'Resolved' | 'Escalated', adminRemarks?: string) => Promise<void>;
+  updateComplaintStatus: (id: string, status: 'Pending' | 'Resolved', adminRemarks?: string) => Promise<void>;
   deleteComplaint: (id: string, customReason?: string) => Promise<void>;
   addComplaintReply: (complaintId: string, message: string) => Promise<void>;
   updateDriver: (
@@ -1108,10 +1108,10 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (existing) {
               const existingIds = new Set((existing.chatMessages || []).map(m => m.id));
               const newMsgs = (incoming.chatMessages || []).filter(m => !existingIds.has(m.id));
-              // Ensure an active Escalated or Resolved admin decision is NEVER overwritten with stale Pending/Under Investigation
-              const resolvedStatus = (((incoming.status as any) === 'Under Investigation' || incoming.status === 'Pending') && (existing.status === 'Resolved' || existing.status === 'Escalated'))
+              // Ensure an active Resolved admin decision is NEVER overwritten with stale Pending/Under Investigation
+              const resolvedStatus = (((incoming.status as any) === 'Under Investigation' || incoming.status === 'Pending') && existing.status === 'Resolved')
                 ? existing.status
-                : ((incoming.status as any) === 'Under Investigation' ? 'Pending' : (incoming.status || existing.status));
+                : ((incoming.status as any) === 'Under Investigation' || (incoming.status as any) === 'Escalated' ? 'Resolved' : (incoming.status || existing.status));
 
               return {
                 ...incoming,
@@ -1860,7 +1860,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateComplaintStatus = async (
     id: string,
-    status: 'Pending' | 'Resolved' | 'Escalated',
+    status: 'Pending' | 'Resolved',
     adminRemarks?: string
   ) => {
     const target = complaints.find(c => c.id === id);

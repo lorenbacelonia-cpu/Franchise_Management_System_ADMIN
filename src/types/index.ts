@@ -183,7 +183,7 @@ export interface PassengerComplaint {
   description: string;
   evidenceImage?: string;
   evidenceFilename?: string;
-  status: 'Pending' | 'Resolved' | 'Escalated';
+  status: 'Pending' | 'Resolved';
   adminRemarks?: string;
   adminResponse?: string;
   chatMessages?: ComplaintChatMessage[];
