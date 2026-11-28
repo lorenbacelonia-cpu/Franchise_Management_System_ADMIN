@@ -193,6 +193,7 @@ export function mapFranchiseRecordToDB(f: FranchiseRecord) {
     documents_verified: f.documentsVerified ?? true,
     has_permanent_qr: f.hasPermanentQr ?? false,
     qr_generated_date: f.qrGeneratedDate || null,
+    driver_photo: f.driverPhoto || null,
   };
   if (isValidUuid) {
     payload.id = f.id;
@@ -290,7 +291,30 @@ export async function saveFranchiseRecordInSupabase(record: FranchiseRecord, cat
   const cat = category || record.vehicleCategory;
   const { records } = getTableNames(cat);
   const payload = mapFranchiseRecordToDB(record);
-  return postToTable(records, payload, 'city_plate_number');
+  const res = await postToTable(records, payload, 'city_plate_number');
+
+  // Also sync to dedicated driver_photos table if present
+  if (record.driverPhoto) {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/driver_photos`, {
+        method: 'POST',
+        headers: {
+          ...getHeaders(),
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          city_plate_number: record.cityPlateNumber || record.mtopNumber,
+          mtop_number: record.mtopNumber || record.cityPlateNumber,
+          driver_name: record.driverName,
+          vehicle_category: cat,
+          driver_photo: record.driverPhoto,
+          updated_at: new Date().toISOString()
+        })
+      });
+    } catch { }
+  }
+
+  return res;
 }
 
 /** Alias for registration to save master franchise record */
@@ -1023,6 +1047,9 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
       } as any);
     }
     updateBody.fare_matrix = matrixToSave;
+    if (data.driver_photo) {
+      updateBody.driver_photo = data.driver_photo;
+    }
   }
 
   try {
@@ -1071,18 +1098,42 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
     // 4. Also update QR code record if present
     if (data.qr_payload) {
       const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(data.qr_payload)}`;
-      const qrPayloadBody = {
+      const qrPayloadBody: any = {
         driver_name: data.driver_name,
         qr_payload: data.qr_payload,
         qr_code_image_url: qrImageUrl,
         generated_at: new Date().toISOString()
       };
+      if (data.driver_photo) {
+        qrPayloadBody.driver_photo = data.driver_photo;
+      }
       const qrOrQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
       await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?${qrOrQuery}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(qrPayloadBody)
       });
+    }
+
+    // 5. Also sync to dedicated driver_photos table if present
+    if (data.driver_photo) {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/driver_photos`, {
+          method: 'POST',
+          headers: {
+            ...getHeaders(),
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({
+            city_plate_number: plate,
+            mtop_number: data.mtop_number || plate,
+            driver_name: data.driver_name,
+            vehicle_category: category,
+            driver_photo: data.driver_photo,
+            updated_at: new Date().toISOString()
+          })
+        });
+      } catch { }
     }
   } catch (e) {
     console.warn('Could not update operator/driver in master franchise records:', e);
