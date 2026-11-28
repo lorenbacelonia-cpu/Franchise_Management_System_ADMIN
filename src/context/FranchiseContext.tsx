@@ -1164,7 +1164,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // Immediately store in local state & localStorage so it appears in records right away
     setFranchises(prev => {
       const plate = (newRecord.cityPlateNumber || newRecord.mtopNumber).toLowerCase();
-      const filtered = prev.filter(f => f.id !== id && (f.cityPlateNumber || f.mtopNumber).toLowerCase() !== plate);
+      const filtered = prev.filter(f => f.id !== id && !((f.cityPlateNumber || f.mtopNumber).toLowerCase() === plate && f.vehicleCategory === targetCategory));
       const updatedList = [newRecord, ...filtered];
       try {
         localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(updatedList));
@@ -1213,7 +1213,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       recordType: 'Franchise Record'
     });
 
-    setFranchises(prev => prev.filter(f => f.id !== id && f.mtopNumber !== plate && f.cityPlateNumber !== plate));
+    setFranchises(prev => prev.filter(f => f.id !== id && !((f.mtopNumber === plate || f.cityPlateNumber === plate) && f.vehicleCategory === target.vehicleCategory)));
     await deleteFranchiseRecordInSupabase(id, plate, target.vehicleCategory);
   };
 
@@ -1491,7 +1491,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       qrGeneratedDate?: string;
     }
   ) => {
-    const target = franchises.find(f => f.mtopNumber === mtopNumber || f.cityPlateNumber === mtopNumber);
+    const target = franchises.find(f => (f.mtopNumber === mtopNumber || f.cityPlateNumber === mtopNumber) && (driverData.vehicleCategory ? f.vehicleCategory === driverData.vehicleCategory : true));
     const cat = driverData.vehicleCategory || target?.vehicleCategory || vehicleCategory;
 
     const newOperatorName = driverData.operatorName?.trim() || driverData.ownerName?.trim() || target?.operatorName || target?.ownerName || '';
