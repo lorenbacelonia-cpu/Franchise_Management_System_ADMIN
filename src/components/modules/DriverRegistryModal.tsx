@@ -255,8 +255,9 @@ export const DriverRegistryModal: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setFormError('Please select a valid image file (PNG, JPG, JPEG, WEBP).');
+    const isJpegOrPng = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/jpg' || /\.(jpe?g|png)$/i.test(file.name);
+    if (!isJpegOrPng) {
+      setFormError('Please select a valid JPEG or PNG image file (.jpg, .jpeg, or .png).');
       return;
     }
 
@@ -264,9 +265,9 @@ export const DriverRegistryModal: React.FC = () => {
     reader.onload = (event) => {
       const img = new Image();
       img.onload = () => {
-        // Compress to 280x280 square avatar for lightweight Supabase sync
+        // Compress to 320x320 square avatar for lightweight Supabase sync
         const canvas = document.createElement('canvas');
-        const maxDim = 280;
+        const maxDim = 320;
         const width = img.width;
         const height = img.height;
         const minDim = Math.min(width, height);
@@ -280,7 +281,8 @@ export const DriverRegistryModal: React.FC = () => {
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, startX, startY, minDim, minDim, 0, 0, maxDim, maxDim);
-          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          const outputFormat = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          const compressed = canvas.toDataURL(outputFormat, 0.88);
           setDriverPhoto(compressed);
         }
       };
@@ -777,18 +779,18 @@ export const DriverRegistryModal: React.FC = () => {
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <p className="text-xs font-bold text-slate-800">
-                      {driverPhoto ? 'Official Driver Photo Loaded' : 'Upload Driver Photo'}
+                      {driverPhoto ? 'Official Driver Photo Loaded (JPEG/PNG)' : 'Upload Driver Photo (JPEG / PNG File)'}
                     </p>
                     <p className="text-[11px] text-slate-500 leading-tight">
-                      This photo is displayed on the public mobile web verification dashboard when commuters or enforcers scan the QR badge.
+                      Attach the driver's portrait image (.jpeg or .png). This photo is displayed on the public mobile web verification dashboard when commuters or enforcers scan the QR badge.
                     </p>
                     <div className="flex items-center space-x-2 pt-1">
                       <label className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-2xs transition-colors">
                         <Upload className="h-3.5 w-3.5" />
-                        <span>{driverPhoto ? 'Change Photo' : 'Upload Photo'}</span>
+                        <span>{driverPhoto ? 'Change Photo (JPEG/PNG)' : 'Upload Photo (JPEG/PNG)'}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/jpg,.jpeg,.jpg,.png"
                           onChange={handlePhotoUpload}
                           className="hidden"
                         />

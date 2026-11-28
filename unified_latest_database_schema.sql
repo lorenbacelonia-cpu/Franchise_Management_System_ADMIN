@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS public.franchise_records_tricycle_admin (
     driver_address TEXT,
     driver_license_no VARCHAR(50),
     license_expiry DATE,
-    driver_photo TEXT, -- Dedicated Base64 or Storage URL for instant photo sync
+    driver_photo TEXT, -- Attached Driver Portrait (.jpeg/.png). Stored as standard Base64 Data URL (data:image/jpeg;base64,...) or Storage Public URL
 
     -- Franchise, Route & Status
     registration_date DATE DEFAULT CURRENT_DATE,
@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS public.franchise_records_pedicab_admin (
     driver_address TEXT,
     driver_license_no VARCHAR(50),
     license_expiry DATE,
-    driver_photo TEXT, -- Dedicated Base64 or Storage URL for instant photo sync
+    driver_photo TEXT, -- Attached Driver Portrait (.jpeg/.png). Stored as standard Base64 Data URL (data:image/jpeg;base64,...) or Storage Public URL
 
     -- Franchise, Route & Status
     registration_date DATE DEFAULT CURRENT_DATE,
