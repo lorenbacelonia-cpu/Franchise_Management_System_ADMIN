@@ -182,6 +182,7 @@ export const RegisterFranchiseModal: React.FC = () => {
     setModelMake('');
     setColor('');
     setCityPlateNo('');
+    setApplicationNo('');
     setIsManualAppNo(false);
     setApplicationNo(generateAutomaticApplicationNo(franchises));
     setReceiptNumber('');

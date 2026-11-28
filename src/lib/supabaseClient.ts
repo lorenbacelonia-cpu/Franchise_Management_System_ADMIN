@@ -3,8 +3,8 @@ import { cleanFare, getDefaultFareMatrix, buildPermanentQrPayload, isRecordExpir
 import { normalizeAdminRole } from '../utils/roles';
 
 // Supabase configuration from environment variables
-const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || 'https://ynyjkwcjjfswcfzwgumv.supabase.co';
-const SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || (import.meta as any).env?.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_K5LYCEIQ08mG7tYgSiOVQg_ADuQKyII';
+const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || 'https://ccbbbskddldpfhelqgqw.supabase.co';
+const SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || (import.meta as any).env?.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
 const getHeaders = () => ({
   'Content-Type': 'application/json',
