@@ -207,7 +207,7 @@ interface FranchiseContextType {
 
 const FranchiseContext = createContext<FranchiseContextType | undefined>(undefined);
 
-const STORAGE_KEY_FRANCHISES = 'tabaco_trd_franchises_v5';
+const STORAGE_KEY_FRANCHISES = 'tabaco_trd_franchises_v6';
 const STORAGE_KEY_DELETION_LOGS = 'tabaco_trd_deletion_logs_v2';
 const STORAGE_KEY_ADMIN_USER = 'tabaco_trd_admin_user_v2';
 const STORAGE_KEY_AUTH = 'tabaco_trd_admin_authenticated_v1';
@@ -317,6 +317,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       localStorage.removeItem('tabaco_trd_franchises_v3');
       localStorage.removeItem('tabaco_trd_violations_v2');
       localStorage.removeItem('tabaco_trd_franchises_v4');
+      localStorage.removeItem('tabaco_trd_franchises_v5');
       localStorage.removeItem('tabaco_trd_deletion_logs_v2');
     } catch { }
   }, []);
@@ -1052,27 +1053,23 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       // Synchronize live database records with state (unified Tricycle + Pedicab records)
-      const combinedDbRecords = [
-        ...(Array.isArray(dbTricycles) ? dbTricycles : []),
-        ...(Array.isArray(dbPedicabs) ? dbPedicabs : [])
-      ];
-
-      if (combinedDbRecords.length > 0) {
-        if (Array.isArray(dbTricycles) && dbTricycles.length > 0) {
+      // The database is the authoritative single source of truth
+      if (Array.isArray(dbTricycles) && Array.isArray(dbPedicabs)) {
+        const combinedDbRecords = [...dbTricycles, ...dbPedicabs];
+        if (dbTricycles.length > 0) {
           syncExpiredFranchiseRecordsInSupabase(dbTricycles, 'Tricycle').catch(err => {
             console.warn('Auto-sync expired tricycle records notice:', err);
           });
         }
-        if (Array.isArray(dbPedicabs) && dbPedicabs.length > 0) {
+        if (dbPedicabs.length > 0) {
           syncExpiredFranchiseRecordsInSupabase(dbPedicabs, 'Pedicab').catch(err => {
             console.warn('Auto-sync expired pedicab records notice:', err);
           });
         }
-        setFranchises(prev => {
-          const dbPlates = new Set(combinedDbRecords.map(r => (r.cityPlateNumber || r.mtopNumber).toLowerCase()));
-          const pendingLocal = prev.filter(p => !dbPlates.has((p.cityPlateNumber || p.mtopNumber).toLowerCase()));
-          return [...combinedDbRecords, ...pendingLocal];
-        });
+        setFranchises(combinedDbRecords);
+        try {
+          localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(combinedDbRecords));
+        } catch { }
       }
 
       // Strictly deduplicate violations by ID from database
