@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useFranchise } from '../context/FranchiseContext';
 import {
   Shield,
@@ -34,14 +34,7 @@ import {
 export const LoginScreen: React.FC = () => {
   const { loginAdmin, loginWithEmailVerification, registerAdmin, registeredAdmins } = useFranchise();
 
-  // Mobile detection state
-  const [isMobile, setIsMobile] = useState<boolean>(false);
-  useEffect(() => {
-    const ua = navigator.userAgent || navigator.vendor || (window as any).opera;
-    const mobile = /Mobi|Android|iPhone|iPad|iPod/.test(ua);
-    setIsMobile(mobile);
-  }, []);
-
+  // Mobile detection removed as per user request
   // Mode: 'login' | 'signup'
   const [mode, setMode] = useState<'login' | 'signup'>('login');
 
@@ -196,72 +189,72 @@ export const LoginScreen: React.FC = () => {
   };
 
   // Handle Login submission
-    const handleLoginSubmit = async (e: React.FormEvent) => {
-  // Restriction: disallow login from mobile web
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    // Restriction: disallow login from mobile web
     // Mobile login restriction removed as per request
 
-  // Restriction: disallow Enforcer and Passenger accounts
-  const targetId = identifier.trim().toLowerCase();
-  const matchedAccount = registeredAdmins.find(
-    (a: any) =>
-      (a.adminId && a.adminId.toLowerCase() === targetId) ||
-      (a.email && a.email.toLowerCase() === targetId)
-  );
-  if (matchedAccount) {
-    const role = (matchedAccount.role || '').toLowerCase();
-    if (role === 'enforcer' || role === 'passenger') {
-      setError(`Login is not allowed for ${matchedAccount.role} accounts. Please contact the system administrator.`);
+    // Restriction: disallow Enforcer and Passenger accounts
+    const targetId = identifier.trim().toLowerCase();
+    const matchedAccount = registeredAdmins.find(
+      (a: any) =>
+        (a.adminId && a.adminId.toLowerCase() === targetId) ||
+        (a.email && a.email.toLowerCase() === targetId)
+    );
+    if (matchedAccount) {
+      const role = (matchedAccount.role || '').toLowerCase();
+      if (role === 'enforcer' || role === 'passenger') {
+        setError(`Login is not allowed for ${matchedAccount.role} accounts. Please contact the system administrator.`);
+        return;
+      }
+    }
+
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    // If already 5 failed attempts, require Email Verification
+    if (failedAttempts >= 5) {
+      setError('Account is locked due to 5 failed login attempts. Please complete Email Verification to restore access.');
+      triggerEmailVerification();
       return;
     }
-  }
 
-  e.preventDefault();
-  setError(null);
-  setSuccess(null);
-
-  // If already 5 failed attempts, require Email Verification
-  if (failedAttempts >= 5) {
-    setError('Account is locked due to 5 failed login attempts. Please complete Email Verification to restore access.');
-    triggerEmailVerification();
-    return;
-  }
-
-  if (!identifier.trim()) {
-    setError('Please enter your Admin ID or Official Email.');
-    return;
-  }
-  if (!password) {
-    setError('Please enter your password.');
-    return;
-  }
-
-  setIsLoading(true);
-  try {
-    const result = await loginAdmin(identifier, password, rememberMe);
-    setIsLoading(false);
-    if (!result.success) {
-      const nextAttempts = failedAttempts + 1;
-      setFailedAttempts(nextAttempts);
-      localStorage.setItem('trd_admin_failed_attempts', String(nextAttempts));
-
-      if (nextAttempts >= 5) {
-        setError('Security Lockout: 5 failed login attempts reached! Triggering Email Verification...');
-        setTimeout(() => {
-          triggerEmailVerification();
-        }, 600);
-      } else {
-        setError(`${result.error || 'Invalid credentials.'} (Attempt ${nextAttempts} of 5)`);
-      }
-    } else {
-      // Success: reset attempts
-      setFailedAttempts(0);
-      localStorage.removeItem('trd_admin_failed_attempts');
+    if (!identifier.trim()) {
+      setError('Please enter your Admin ID or Official Email.');
+      return;
     }
-  } catch (err: any) {
-    setIsLoading(false);
-    setError(err?.message || 'Authentication error. Please check your network connection.');
-  }
-};
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const result = await loginAdmin(identifier, password, rememberMe);
+      setIsLoading(false);
+      if (!result.success) {
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
+        localStorage.setItem('trd_admin_failed_attempts', String(nextAttempts));
+
+        if (nextAttempts >= 5) {
+          setError('Security Lockout: 5 failed login attempts reached! Triggering Email Verification...');
+          setTimeout(() => {
+            triggerEmailVerification();
+          }, 600);
+        } else {
+          setError(`${result.error || 'Invalid credentials.'} (Attempt ${nextAttempts} of 5)`);
+        }
+      } else {
+        // Success: reset attempts
+        setFailedAttempts(0);
+        localStorage.removeItem('trd_admin_failed_attempts');
+      }
+    } catch (err: any) {
+      setIsLoading(false);
+      setError(err?.message || 'Authentication error. Please check your network connection.');
+    }
+  };
 
   // Handle Email Verification Code submission
   const handleVerifyCodeSubmit = async (e: React.FormEvent) => {
@@ -534,8 +527,8 @@ export const LoginScreen: React.FC = () => {
                   {/* Security Attempt Tracker Banner (if any failed attempts) */}
                   {failedAttempts > 0 && (
                     <div className={`p-3 rounded-xl border text-xs space-y-1 transition-all ${failedAttempts >= 5
-                        ? 'bg-rose-50 border-rose-300 text-rose-950 animate-shake'
-                        : 'bg-amber-50 border-amber-200 text-amber-950'
+                      ? 'bg-rose-50 border-rose-300 text-rose-950 animate-shake'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
                       }`}>
                       <div className="flex items-center justify-between font-bold">
                         <span className="flex items-center gap-1.5">
@@ -543,10 +536,10 @@ export const LoginScreen: React.FC = () => {
                           <span>Login Attempts Tracker:</span>
                         </span>
                         <span className={`font-mono text-[11px] font-black px-2 py-0.5 rounded-full ${failedAttempts >= 5
-                            ? 'bg-rose-600 text-white'
-                            : failedAttempts >= 4
-                              ? 'bg-amber-200 text-amber-950'
-                              : 'bg-amber-100 text-amber-900'
+                          ? 'bg-rose-600 text-white'
+                          : failedAttempts >= 4
+                            ? 'bg-amber-200 text-amber-950'
+                            : 'bg-amber-100 text-amber-900'
                           }`}>
                           {failedAttempts} / 5 Attempts {failedAttempts >= 5 ? '• LOCKED' : ''}
                         </span>
@@ -984,8 +977,8 @@ export const LoginScreen: React.FC = () => {
                   disabled={resendCountdown > 0 && codeSent}
                   onClick={handleSendOrResendCode}
                   className={`font-semibold cursor-pointer ${resendCountdown > 0 && codeSent
-                      ? 'text-slate-400 cursor-not-allowed'
-                      : 'text-emerald-700 hover:text-emerald-800 underline'
+                    ? 'text-slate-400 cursor-not-allowed'
+                    : 'text-emerald-700 hover:text-emerald-800 underline'
                     }`}
                 >
                   {resendCountdown > 0 && codeSent ? `Resend Code (${resendCountdown}s)` : 'Resend Verification Code'}

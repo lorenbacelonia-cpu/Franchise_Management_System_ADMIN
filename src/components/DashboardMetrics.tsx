@@ -44,7 +44,8 @@ export const DashboardMetrics: React.FC = () => {
         {/* CARD 1: TOTAL FRANCHISES */}
         <div
           onClick={() => setActiveModule('franchise_records')}
-          className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md hover:border-indigo-300 cursor-pointer group relative overflow-hidden"
+          className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md hover:border-indigo-300 cursor-pointer group"
+
         >
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-indigo-500 rounded-t-3xl" />
           <div>
