@@ -386,6 +386,7 @@ export const DriverRegistryModal: React.FC = () => {
       const finalDriverName = [driverFirstName, driverMiddleName, driverLastName].map(s => s.trim()).filter(Boolean).join(' ') || editingUnit.driverName || 'No Driver Assigned';
 
       await updateDriver(targetPlate, {
+        id: editingUnit.id,
         ownerLastName: cleanName(ownerLastName),
         ownerFirstName: cleanName(ownerFirstName),
         ownerMiddleName: cleanName(ownerMiddleName),
@@ -411,7 +412,7 @@ export const DriverRegistryModal: React.FC = () => {
         driverMiddleName: cleanName(driverMiddleName),
         driverName: finalDriverName,
         driverAddress: cleanAddress(driverAddress),
-        driverPhoto: driverPhoto || undefined,
+        driverPhoto: driverPhoto !== undefined ? driverPhoto : undefined,
 
         applicationNo: applicationNo.trim(),
         vehicleCategory: editVehicleCategory,

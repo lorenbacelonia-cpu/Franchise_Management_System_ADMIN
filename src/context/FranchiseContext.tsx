@@ -140,6 +140,7 @@ interface FranchiseContextType {
   updateDriver: (
     mtopNumber: string,
     driverData: {
+      id?: string;
       ownerLastName?: string;
       ownerFirstName?: string;
       ownerMiddleName?: string;
@@ -1663,6 +1664,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updateDriver = async (
     mtopNumber: string,
     driverData: {
+      id?: string;
       ownerLastName?: string;
       ownerFirstName?: string;
       ownerMiddleName?: string;
@@ -1717,7 +1719,11 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       qrGeneratedDate?: string;
     }
   ) => {
-    const target = franchises.find(f => (f.mtopNumber === mtopNumber || f.cityPlateNumber === mtopNumber) && (driverData.vehicleCategory ? f.vehicleCategory === driverData.vehicleCategory : true));
+    const target = franchises.find(f =>
+      (driverData.id && f.id === driverData.id) ||
+      ((f.mtopNumber === mtopNumber || f.cityPlateNumber === mtopNumber) && (driverData.vehicleCategory ? f.vehicleCategory === driverData.vehicleCategory : true)) ||
+      (f.mtopNumber === mtopNumber || f.cityPlateNumber === mtopNumber)
+    );
     const cat = driverData.vehicleCategory || target?.vehicleCategory || vehicleCategory;
 
     const newOperatorName = driverData.operatorName?.trim() || driverData.ownerName?.trim() || target?.operatorName || target?.ownerName || '';
@@ -1755,28 +1761,69 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       : undefined;
 
     await saveDriverRegistryUpdateInSupabase({
-      mtop_number: mtopNumber,
-      city_plate_number: plateForPhoto,
+      id: target?.id || driverData.id,
+      mtop_number: driverData.cityPlateNumber || target?.mtopNumber || mtopNumber,
+      city_plate_number: driverData.cityPlateNumber || target?.cityPlateNumber || mtopNumber,
+      original_mtop_number: mtopNumber,
+      original_city_plate_number: target?.cityPlateNumber || mtopNumber,
+      original_category: target?.vehicleCategory || cat,
+      vehicle_category: cat,
+
+      owner_last_name: driverData.ownerLastName ?? driverData.operatorLastName ?? target?.ownerLastName,
+      owner_first_name: driverData.ownerFirstName ?? driverData.operatorFirstName ?? target?.ownerFirstName,
+      owner_middle_name: driverData.ownerMiddleName ?? driverData.operatorMiddleName ?? target?.ownerMiddleName,
+      owner_name: newOperatorName,
+      owner_contact: newOperatorContact,
+      owner_address: newOperatorAddress,
+      residential_address: newOperatorAddress,
+
+      operator_last_name: driverData.operatorLastName ?? driverData.ownerLastName ?? target?.operatorLastName,
+      operator_first_name: driverData.operatorFirstName ?? driverData.ownerFirstName ?? target?.operatorFirstName,
+      operator_middle_name: driverData.operatorMiddleName ?? driverData.ownerMiddleName ?? target?.operatorMiddleName,
       operator_name: newOperatorName,
       operator_contact: newOperatorContact,
       operator_address: newOperatorAddress,
+
+      driver_last_name: driverData.driverLastName ?? target?.driverLastName,
+      driver_first_name: driverData.driverFirstName ?? target?.driverFirstName,
+      driver_middle_name: driverData.driverMiddleName ?? target?.driverMiddleName,
       driver_name: newDriverName,
       driver_address: newDriverAddress,
       driver_photo: resolvedPhoto,
+      driver_contact: driverData.contact ?? target?.driverContact ?? newOperatorContact,
+      license_no: driverData.licenseNo || target?.driverLicenseNo,
+
+      age: driverData.age ?? target?.age,
+      beneficiary_name: driverData.beneficiaryName ?? target?.beneficiaryName,
+      beneficiary_address: driverData.beneficiaryAddress ?? target?.beneficiaryAddress,
+
+      application_no: driverData.applicationNo ?? target?.applicationNo,
+      make_model: driverData.makeModel || driverData.modelMake || target?.makeModel,
+      color: driverData.color ?? target?.color,
+      route_parada: driverData.routeParada ?? target?.routeParada,
+      tourist_guide: driverData.touristGuide ?? target?.touristGuide,
+      expiration_date: driverData.expirationDate ?? target?.expirationDate,
+
+      receipt_number: driverData.receiptNumber || driverData.orNumber || target?.receiptNumber,
+      or_number: driverData.orNumber || driverData.receiptNumber || target?.orNumber,
+      payment_date: driverData.paymentDate ?? target?.paymentDate,
+      amount_paid: driverData.amountPaid ?? target?.amountPaid,
+
       fare_matrix: driverData.fareMatrix ?? target?.fareMatrix,
-      license_no: driverData.licenseNo,
-      contact_number: newOperatorContact,
-      residential_address: newOperatorAddress,
       availability: driverData.availability,
       status: driverData.status ?? target?.status,
       qr_payload: updatedQrPayload,
       email: driverData.email ?? driverData.gmail ?? target?.email ?? target?.gmail,
-      vehicle_category: cat,
     }, cat);
 
     setFranchises(prev => {
       const updatedList = prev.map(item => {
-        if (item.mtopNumber === mtopNumber || item.cityPlateNumber === mtopNumber) {
+        const matches =
+          (target?.id && item.id === target.id) ||
+          (driverData.id && item.id === driverData.id) ||
+          item.mtopNumber === mtopNumber || item.cityPlateNumber === mtopNumber;
+
+        if (matches) {
           const nameChanged =
             (newOperatorName && newOperatorName !== item.operatorName) ||
             (newDriverName && newDriverName !== item.driverName);
@@ -1883,6 +1930,10 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } catch { }
       return updatedList;
     });
+
+    try {
+      await syncFromDatabase();
+    } catch { }
 
     triggerModuleChange([
       { mod: 'franchise_records', reason: `Operator/Driver updated for Plate ${mtopNumber}` },

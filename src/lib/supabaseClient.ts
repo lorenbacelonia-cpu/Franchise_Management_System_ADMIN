@@ -244,6 +244,40 @@ export function mapFranchiseRecordToDB(f: FranchiseRecord) {
 }
 
 /** Helper to post directly to active table with optional on_conflict */
+
+/**
+ * Fetch a single driver record by city plate number or MTOP number.
+ * Returns the mapped FranchiseRecord (or null if not found).
+ */
+export async function fetchDriverByPlate(plate: string): Promise<any | null> {
+  const cleaned = plate.trim().toUpperCase();
+  if (!cleaned) return null;
+  // Query both city_plate_number and mtop_number for the given plate.
+  const { records } = getTableNames('Tricycle');
+  const query = `${records}?select=*&or=city_plate_number.eq.${encodeURIComponent(cleaned)},mtop_number.eq.${encodeURIComponent(cleaned)}&limit=1`;
+  try {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/${query}`, {
+      method: 'GET',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+    });
+    if (!response.ok) {
+      console.warn(`[Supabase] fetchDriverByPlate error ${response.status}`);
+      return null;
+    }
+    const data = await response.json();
+    if (Array.isArray(data) && data.length > 0) {
+      return mapDBToFranchiseRecord(data[0]);
+    }
+    return null;
+  } catch (err) {
+    console.error('fetchDriverByPlate exception', err);
+    return null;
+  }
+}
+
 async function postToTable(tableName: string, payload: any, onConflictColumn?: string) {
   try {
     const url = onConflictColumn
@@ -305,6 +339,8 @@ async function postToTable(tableName: string, payload: any, onConflictColumn?: s
 
 /** 1. Fetch franchise records for active role/category */
 export async function fetchFranchiseRecordsFromSupabase(category: VehicleCategory = 'Tricycle'): Promise<FranchiseRecord[]> {
+  // existing function unchanged
+
   const { records } = getTableNames(category);
   try {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/${records}?select=*&order=created_at.desc`, {
@@ -1165,83 +1201,184 @@ export async function deleteFranchiseRecordInSupabase(
 
 /** 8. Update operator & driver info directly on the master franchise record and synced QR code */
 export async function saveDriverRegistryUpdateInSupabase(data: {
+  id?: string;
   mtop_number: string;
   city_plate_number?: string;
+  original_mtop_number?: string;
+  original_city_plate_number?: string;
+  original_category?: VehicleCategory;
+
+  owner_last_name?: string;
+  owner_first_name?: string;
+  owner_middle_name?: string;
+  owner_name?: string;
+  owner_contact?: string;
+  owner_address?: string;
+  residential_address?: string;
+  operator_last_name?: string;
+  operator_first_name?: string;
+  operator_middle_name?: string;
   operator_name?: string;
   operator_contact?: string;
   operator_address?: string;
-  driver_name: string;
-  driver_address?: string;
-  driver_photo?: string;
-  fare_matrix?: FareMatrixItem[];
-  license_no?: string;
   contact_number?: string;
-  residential_address?: string;
-  availability?: string;
-  status?: FranchiseStatus | string;
-  qr_payload?: string;
-  expiration_date?: string;
-  route_parada?: string;
-  tourist_guide?: string;
+  age?: string;
+  beneficiary_name?: string;
+  beneficiary_address?: string;
+
+  driver_last_name?: string;
+  driver_first_name?: string;
+  driver_middle_name?: string;
+  driver_name: string;
+  driver_contact?: string;
+  driver_address?: string;
+  driver_photo?: string | null;
+  license_no?: string;
+  license_expiry?: string;
+
+  application_no?: string;
+  vehicle_category?: VehicleCategory;
+  make_model?: string;
   model_make?: string;
   color?: string;
+  engine_number?: string;
+  chassis_number?: string;
+  tourist_guide?: string;
+  status?: FranchiseStatus | string;
+  availability?: string;
+  route_parada?: string;
+  expiration_date?: string;
+
   receipt_number?: string;
+  or_number?: string;
   payment_date?: string;
   amount_paid?: string | number;
-  vehicle_category?: VehicleCategory;
+
+  fare_matrix?: FareMatrixItem[];
+  standard_fare?: string;
+  qr_payload?: string;
   email?: string;
   gmail?: string;
 }, category: VehicleCategory = 'Tricycle') {
   const cat = data.vehicle_category || category;
-  const { records, qrCodes } = getTableNames(cat);
+  const origCat = data.original_category || cat;
+  const { records: targetTable, qrCodes: targetQrTable } = getTableNames(cat);
+  const { records: origTable } = getTableNames(origCat);
+
   const plate = data.city_plate_number || data.mtop_number;
+  const originalPlate = data.original_city_plate_number || data.original_mtop_number || data.mtop_number;
 
   const updateBody: Record<string, any> = {
     driver_name: data.driver_name,
     updated_at: new Date().toISOString()
   };
 
+  // Driver details
+  if (data.driver_first_name !== undefined) updateBody.driver_first_name = data.driver_first_name;
+  if (data.driver_middle_name !== undefined) updateBody.driver_middle_name = data.driver_middle_name;
+  if (data.driver_last_name !== undefined) updateBody.driver_last_name = data.driver_last_name;
+  if (data.driver_address !== undefined) updateBody.driver_address = data.driver_address;
+  if (data.driver_contact !== undefined) updateBody.driver_contact = data.driver_contact;
+  if (data.license_no !== undefined) updateBody.driver_license_no = data.license_no;
+  if (data.license_expiry !== undefined) updateBody.license_expiry = cleanDateForDB(data.license_expiry);
+
+  // Operator / Owner details
+  const resolvedOpName = data.operator_name || data.owner_name;
+  if (resolvedOpName !== undefined) {
+    updateBody.operator_name = resolvedOpName;
+    updateBody.owner_name = resolvedOpName;
+  }
+  const resolvedOpLast = data.operator_last_name || data.owner_last_name;
+  if (resolvedOpLast !== undefined) {
+    updateBody.operator_last_name = resolvedOpLast;
+    updateBody.owner_last_name = resolvedOpLast;
+  }
+  const resolvedOpFirst = data.operator_first_name || data.owner_first_name;
+  if (resolvedOpFirst !== undefined) {
+    updateBody.operator_first_name = resolvedOpFirst;
+    updateBody.owner_first_name = resolvedOpFirst;
+  }
+  const resolvedOpMid = data.operator_middle_name || data.owner_middle_name;
+  if (resolvedOpMid !== undefined) {
+    updateBody.operator_middle_name = resolvedOpMid;
+    updateBody.owner_middle_name = resolvedOpMid;
+  }
+  const resolvedContact = data.operator_contact ?? data.owner_contact ?? data.contact_number;
+  if (resolvedContact !== undefined) {
+    updateBody.operator_contact = resolvedContact;
+    updateBody.owner_contact = resolvedContact;
+  }
+  const resolvedAddress = data.operator_address ?? data.residential_address ?? data.owner_address;
+  if (resolvedAddress !== undefined) {
+    updateBody.operator_address = resolvedAddress;
+    updateBody.residential_address = resolvedAddress;
+    updateBody.owner_address = resolvedAddress;
+  }
+
+  if (data.age !== undefined) updateBody.age = data.age;
+  if (data.beneficiary_name !== undefined) updateBody.beneficiary_name = data.beneficiary_name;
+  if (data.beneficiary_address !== undefined) updateBody.beneficiary_address = data.beneficiary_address;
+
+  // Vehicle & Unit fields (always make_model in DB schema)
+  if (data.application_no !== undefined) updateBody.application_no = data.application_no;
+  if (data.make_model !== undefined || data.model_make !== undefined) {
+    updateBody.make_model = data.make_model ?? data.model_make;
+  }
+  if (data.color !== undefined) updateBody.color = data.color;
+  if (data.engine_number !== undefined) updateBody.engine_number = data.engine_number;
+  if (data.chassis_number !== undefined) updateBody.chassis_number = data.chassis_number;
+  if (data.route_parada !== undefined) updateBody.route_parada = data.route_parada;
+  if (data.tourist_guide !== undefined) updateBody.tourist_guide = data.tourist_guide;
+  if (data.expiration_date !== undefined) updateBody.expiration_date = cleanDateForDB(data.expiration_date);
+
+  // Status & Availability
   const isSuspended = data.status === 'Suspended' || /suspend/i.test(data.status || '');
   if (isSuspended) {
     updateBody.availability = 'Suspended';
     updateBody.status = 'Suspended';
-  } else if (data.status !== undefined) {
-    updateBody.status = data.status;
+  } else {
+    if (data.status !== undefined) updateBody.status = data.status;
+    if (data.availability !== undefined) updateBody.availability = data.availability;
   }
-  if (data.expiration_date !== undefined) updateBody.expiration_date = data.expiration_date;
-  if (data.route_parada !== undefined) updateBody.route_parada = data.route_parada;
-  if (data.tourist_guide !== undefined) updateBody.tourist_guide = data.tourist_guide;
-  if (data.model_make !== undefined) updateBody.model_make = data.model_make;
-  if (data.color !== undefined) updateBody.color = data.color;
-  if (data.receipt_number !== undefined) updateBody.receipt_number = data.receipt_number;
-  if (data.payment_date !== undefined) updateBody.payment_date = data.payment_date;
-  if (data.amount_paid !== undefined) updateBody.amount_paid = data.amount_paid;
 
-  if (data.operator_name !== undefined) updateBody.operator_name = data.operator_name;
-  if (data.operator_contact !== undefined || data.contact_number !== undefined) {
-    updateBody.operator_contact = data.operator_contact ?? data.contact_number;
+  // Official Receipt & Payment
+  const rcpt = data.receipt_number || data.or_number;
+  if (rcpt !== undefined) {
+    updateBody.receipt_number = rcpt;
+    updateBody.or_number = rcpt;
   }
-  if (data.operator_address !== undefined || data.residential_address !== undefined) {
-    updateBody.operator_address = data.operator_address ?? data.residential_address;
-    updateBody.residential_address = data.operator_address ?? data.residential_address;
+  if (data.payment_date !== undefined) updateBody.payment_date = cleanDateForDB(data.payment_date);
+  if (data.amount_paid !== undefined && data.amount_paid !== null && data.amount_paid !== '') {
+    updateBody.amount_paid = Number(data.amount_paid);
   }
-  if (data.driver_address !== undefined) updateBody.driver_address = data.driver_address;
-  if (data.license_no !== undefined) updateBody.driver_license_no = data.license_no;
-  if (data.availability !== undefined && !isSuspended) updateBody.availability = data.availability;
+
   if (data.email !== undefined || data.gmail !== undefined) {
     const cleanEmail = (data.email || data.gmail || '').trim().toLowerCase();
     updateBody.email = cleanEmail;
   }
 
-  // Upload driver photo to Supabase Storage bucket `driver_photos` if it is a base64 data URL
+  // Plate numbers
+  if (data.city_plate_number) {
+    updateBody.city_plate_number = data.city_plate_number;
+    updateBody.mtop_number = data.city_plate_number;
+    updateBody.plate_number = cat === 'Pedicab' ? `${data.city_plate_number}-PED` : `${data.city_plate_number}-TR`;
+  }
+  if (data.vehicle_category) {
+    updateBody.vehicle_category = data.vehicle_category;
+  }
+
+  // Handle Driver Photo upload / clear
   let resolvedDriverPhoto = data.driver_photo;
   if (resolvedDriverPhoto && resolvedDriverPhoto.startsWith('data:image/')) {
     resolvedDriverPhoto = await uploadDriverPhotoToSupabaseStorage(resolvedDriverPhoto, plate);
   }
+  if (resolvedDriverPhoto !== undefined) {
+    updateBody.driver_photo = resolvedDriverPhoto || null;
+  }
 
+  // Fare matrix adjustment
   if (data.fare_matrix !== undefined || resolvedDriverPhoto !== undefined) {
     let matrixToSave = data.fare_matrix ? [...data.fare_matrix] : getDefaultFareMatrix(cat);
-    // remove any previous photo item first
     matrixToSave = matrixToSave.filter(item => item && item.id !== '__driver_photo__' && (item as any).destination !== 'DRIVER_PHOTO');
     if (resolvedDriverPhoto) {
       matrixToSave.push({
@@ -1254,31 +1391,47 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
       } as any);
     }
     updateBody.fare_matrix = matrixToSave;
-    if (resolvedDriverPhoto) {
-      updateBody.driver_photo = resolvedDriverPhoto;
-    }
   }
 
   try {
-    // 1. Target active category table with multi-column match
-    const orQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)},city_plate_number.eq.${encodeURIComponent(data.mtop_number || '')},mtop_number.eq.${encodeURIComponent(data.city_plate_number || '')})`;
-    let res = await fetch(`${SUPABASE_URL}/rest/v1/${records}?${orQuery}`, {
-      method: 'PATCH',
-      headers: getHeaders(),
-      body: JSON.stringify(updateBody)
-    });
-
     let updatedRows: any[] = [];
-    if (res.ok) {
-      try {
-        updatedRows = await res.json();
-      } catch { }
+
+    // 1. Target by ID if valid UUID exists
+    const isValidUuid = data.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id);
+    if (isValidUuid) {
+      const idRes = await fetch(`${SUPABASE_URL}/rest/v1/${origTable}?id=eq.${encodeURIComponent(data.id!)}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify(updateBody)
+      });
+      if (idRes.ok) {
+        try {
+          updatedRows = await idRes.json();
+        } catch { }
+      }
     }
 
-    // 2. If 0 rows were updated, retry with case-insensitive pattern matching on active table
+    // 2. If 0 rows updated by ID, target active category table by multi-column plate match
     if (!updatedRows || updatedRows.length === 0) {
-      const fuzzyQuery = `or=(city_plate_number.ilike.%${encodeURIComponent(plate)}%,mtop_number.ilike.%${encodeURIComponent(plate)}%)`;
-      const retryRes = await fetch(`${SUPABASE_URL}/rest/v1/${records}?${fuzzyQuery}`, {
+      const searchTarget = originalPlate || plate;
+      const orQuery = `or=(city_plate_number.eq.${encodeURIComponent(searchTarget)},mtop_number.eq.${encodeURIComponent(searchTarget)},city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${origTable}?${orQuery}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify(updateBody)
+      });
+      if (res.ok) {
+        try {
+          updatedRows = await res.json();
+        } catch { }
+      }
+    }
+
+    // 3. Fallback: case-insensitive pattern matching on active table
+    if (!updatedRows || updatedRows.length === 0) {
+      const searchTarget = originalPlate || plate;
+      const fuzzyQuery = `or=(city_plate_number.ilike.%${encodeURIComponent(searchTarget)}%,mtop_number.ilike.%${encodeURIComponent(searchTarget)}%)`;
+      const retryRes = await fetch(`${SUPABASE_URL}/rest/v1/${origTable}?${fuzzyQuery}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updateBody)
@@ -1290,45 +1443,64 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
       }
     }
 
-    // 3. If still 0 rows updated, check the other vehicle category table (in case category was toggled)
-    if (!updatedRows || updatedRows.length === 0) {
-      const altCategory: VehicleCategory = cat === 'Pedicab' ? 'Tricycle' : 'Pedicab';
-      const { records: altRecords } = getTableNames(altCategory);
+    // 4. Fallback: check target table if different from origTable
+    if ((!updatedRows || updatedRows.length === 0) && origTable !== targetTable) {
       const altQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)},city_plate_number.ilike.%${encodeURIComponent(plate)}%,mtop_number.ilike.%${encodeURIComponent(plate)}%)`;
-      await fetch(`${SUPABASE_URL}/rest/v1/${altRecords}?${altQuery}`, {
+      const altRes = await fetch(`${SUPABASE_URL}/rest/v1/${targetTable}?${altQuery}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updateBody)
       });
+      if (altRes.ok) {
+        try {
+          updatedRows = await altRes.json();
+        } catch { }
+      }
     }
 
-    // 4. Also update QR code record if present
+    // 5. If vehicle category changed (e.g. Tricycle -> Pedicab), move row from origTable to targetTable
+    if (origCat !== cat && updatedRows && updatedRows.length > 0) {
+      const rowToMove = { ...updatedRows[0], vehicle_category: cat };
+      await postToTable(targetTable, rowToMove, 'city_plate_number');
+      if (isValidUuid) {
+        await fetch(`${SUPABASE_URL}/rest/v1/${origTable}?id=eq.${encodeURIComponent(data.id!)}`, {
+          method: 'DELETE',
+          headers: getHeaders()
+        });
+      } else {
+        await fetch(`${SUPABASE_URL}/rest/v1/${origTable}?city_plate_number=eq.${encodeURIComponent(originalPlate)}`, {
+          method: 'DELETE',
+          headers: getHeaders()
+        });
+      }
+    }
+
+    // 6. Also update QR code record if present
     if (data.qr_payload) {
       const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(data.qr_payload)}`;
       const qrPayloadBody: any = {
         driver_name: data.driver_name,
         qr_payload: data.qr_payload,
         qr_code_image_url: qrImageUrl,
+        driver_photo: resolvedDriverPhoto || null,
         generated_at: new Date().toISOString()
       };
-      if (resolvedDriverPhoto) {
-        qrPayloadBody.driver_photo = resolvedDriverPhoto;
-      }
-      const qrOrQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
-      await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?${qrOrQuery}`, {
+      const qrSearch = originalPlate || plate;
+      const qrOrQuery = `or=(city_plate_number.eq.${encodeURIComponent(qrSearch)},mtop_number.eq.${encodeURIComponent(qrSearch)},city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
+      await fetch(`${SUPABASE_URL}/rest/v1/${targetQrTable}?${qrOrQuery}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(qrPayloadBody)
       });
     }
 
-    // 5. Also sync to dedicated driver_photos table if present
-    if (resolvedDriverPhoto) {
-      try {
-        await fetch(`${SUPABASE_URL}/rest/v1/driver_photos?city_plate_number=eq.${encodeURIComponent(plate)}`, {
-          method: 'DELETE',
-          headers: getHeaders()
-        });
+    // 7. Also sync to dedicated driver_photos table
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/driver_photos?city_plate_number=eq.${encodeURIComponent(originalPlate)}`, {
+        method: 'DELETE',
+        headers: getHeaders()
+      });
+      if (resolvedDriverPhoto) {
         await fetch(`${SUPABASE_URL}/rest/v1/driver_photos`, {
           method: 'POST',
           headers: {
@@ -1337,19 +1509,21 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
           },
           body: JSON.stringify({
             city_plate_number: plate,
-            mtop_number: data.mtop_number || plate,
+            mtop_number: data.city_plate_number || data.mtop_number || plate,
             driver_name: data.driver_name,
             vehicle_category: cat,
             driver_photo: resolvedDriverPhoto,
             updated_at: new Date().toISOString()
           })
         });
-      } catch { }
-    }
+      }
+    } catch { }
+
+    return updatedRows;
   } catch (e) {
-    console.warn('Could not update operator/driver in master franchise records:', e);
+    console.error('[Supabase ERROR] saveDriverRegistryUpdateInSupabase:', e);
+    return [];
   }
-  return resolvedDriverPhoto;
 }
 
 /** 9. Mark status Deactivated directly on the master franchise record */
