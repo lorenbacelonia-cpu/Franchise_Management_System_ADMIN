@@ -10,8 +10,8 @@ export const isSuperAdmin = (admin?: { role?: string; adminId?: string } | strin
   const role = (typeof admin === 'string' ? admin : admin.role || '').toLowerCase().trim();
   const id = (typeof admin === 'object' && admin?.adminId ? admin.adminId : '').toUpperCase().trim();
   return (
+    id === 'ADMIN-01' ||
     id === 'ADMIN' ||
-    id === 'ADM-2026-001' ||
     role.includes('super') ||
     role.includes('head') ||
     role.includes('chief') ||

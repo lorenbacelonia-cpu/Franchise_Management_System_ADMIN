@@ -1313,9 +1313,11 @@ City Government of Tabaco, Albay`;
                     onChange={(e) => setRole(e.target.value)}
                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all cursor-pointer"
                   >
-                    <option value="Staff">Staff</option>
-                    <option value="Super Admin">Super Admin</option>
+                    <option value="Staff">Staff (Operational & Records)</option>
                   </select>
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Single Super Admin Policy: ADMIN-01 is the sole Super Admin. All operational accounts are assigned the Staff role.
+                  </p>
                 </div>
               </div>
 
