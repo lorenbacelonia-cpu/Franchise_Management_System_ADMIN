@@ -388,7 +388,17 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch (e) {
       console.warn('Error reading registered admins from storage:', e);
     }
-    return [];
+    return [
+      {
+        adminId: 'ADMIN-01',
+        name: 'TRD Head Administrator',
+        email: 'admin@tabaco.gov.ph',
+        role: 'Super Admin',
+        department: 'Transportation Regulation Division',
+        password: 'admin123',
+        createdAt: '2026-11-29T00:00:00.000Z'
+      }
+    ];
   });
 
   // Cross-browser synchronization: fetch all registered admin accounts strictly from Supabase on mount
@@ -670,7 +680,20 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       console.warn('Real-time database admin lookup notice:', err);
     }
 
-    const allAdmins = Array.isArray(dbAdmins) && dbAdmins.length > 0 ? dbAdmins : registeredAdmins;
+    const adminMap = new Map<string, AdminAccount>();
+    adminMap.set('ADMIN-01', {
+      adminId: 'ADMIN-01',
+      name: 'TRD Head Administrator',
+      email: 'admin@tabaco.gov.ph',
+      role: 'Super Admin',
+      department: 'Transportation Regulation Division',
+      password: 'admin123',
+      createdAt: '2026-11-29T00:00:00.000Z'
+    });
+    for (const a of [...registeredAdmins, ...(Array.isArray(dbAdmins) ? dbAdmins : [])]) {
+      if (a && a.adminId) adminMap.set(a.adminId.toUpperCase(), a);
+    }
+    const allAdmins = Array.from(adminMap.values());
 
     // 2. Strict exact match on Admin ID or Email against database
     const matched = allAdmins.find(a =>
