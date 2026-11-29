@@ -1082,11 +1082,33 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           });
         }
         setFranchises(prev => {
+          // Detect any locally registered records not yet persisted in Supabase
+          const missingInDb = (prev || []).filter(localItem => {
+            const localPlate = (localItem.cityPlateNumber || localItem.mtopNumber || '').toLowerCase().trim();
+            return localPlate && !combinedDbRecords.some(
+              dbItem => (dbItem.cityPlateNumber || dbItem.mtopNumber || '').toLowerCase().trim() === localPlate
+            );
+          });
+
+          // Automatically push unsaved local records (and their driver photos) to Supabase
+          if (missingInDb.length > 0) {
+            missingInDb.forEach(unsaved => {
+              saveFranchiseRecordInSupabase(unsaved, unsaved.vehicleCategory)
+                .then(() => {
+                  console.log(`[Supabase Auto-Sync] Synced local record ${unsaved.cityPlateNumber} to database.`);
+                })
+                .catch(err => {
+                  console.warn(`[Supabase Auto-Sync] Failed to sync ${unsaved.cityPlateNumber}:`, err);
+                });
+            });
+          }
+
           if (combinedDbRecords.length > 0) {
+            const merged = [...combinedDbRecords, ...missingInDb];
             try {
-              localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(combinedDbRecords));
+              localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(merged));
             } catch { }
-            return combinedDbRecords;
+            return merged;
           }
           if (prev && prev.length > 0) {
             return prev;
@@ -1209,6 +1231,16 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         newRecord.id = id;
         newRecord.qrCodeData = buildPermanentQrPayload(newRecord);
       }
+      // Also store permanent QR code with driver photo in Supabase
+      savePermanentQRCodeInSupabase({
+        franchise_id: id,
+        mtop_number: newRecord.mtopNumber || newRecord.cityPlateNumber,
+        city_plate_number: newRecord.cityPlateNumber || newRecord.mtopNumber,
+        driver_name: newRecord.driverName,
+        driver_license_no: newRecord.driverLicenseNo || 'Verified',
+        driver_photo: newRecord.driverPhoto,
+        qr_payload: newRecord.qrCodeData,
+      }, targetCategory).catch(() => { });
     } catch (err) {
       console.warn('Could not post franchise to remote Supabase, saved securely in local system registry:', err);
     }

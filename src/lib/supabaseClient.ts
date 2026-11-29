@@ -138,19 +138,37 @@ export function mapDBToFranchiseRecord(row: any): FranchiseRecord {
   return record;
 }
 
+export function cleanDateForDB(val?: string | null): string | null {
+  if (!val) return null;
+  const s = String(val).trim();
+  if (!s || s === '—' || s === 'null' || s === 'undefined' || s === '') return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    return d.toISOString().split('T')[0];
+  }
+  return null;
+}
+
 /** Convert frontend FranchiseRecord to Supabase snake_case format */
 export function mapFranchiseRecordToDB(f: FranchiseRecord) {
-  const plate = f.cityPlateNumber || f.mtopNumber;
+  const plate = f.cityPlateNumber || f.mtopNumber || '0000';
   const isValidUuid = f.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(f.id);
-  const operatorName = f.operatorName || f.ownerName || `${f.operatorFirstName || ''} ${f.operatorLastName || ''}`.trim() || 'N/A';
-  const driverName = f.driverName || `${f.driverFirstName || ''} ${f.driverLastName || ''}`.trim() || 'N/A';
-  const opAddress = f.operatorAddress || f.ownerAddress || f.residentialAddress || 'Tabaco City';
-  const resAddress = f.residentialAddress || f.operatorAddress || f.ownerAddress || 'Tabaco City';
-  const drvAddress = f.driverAddress || f.residentialAddress || f.operatorAddress || 'Tabaco City';
+  const operatorName = f.operatorName || f.ownerName || `${f.operatorFirstName || ''} ${f.operatorLastName || ''}`.trim() || 'Registered Operator';
+  const driverName = f.driverName || `${f.driverFirstName || ''} ${f.driverLastName || ''}`.trim() || 'Registered Driver';
+  const opAddress = f.operatorAddress || f.ownerAddress || f.residentialAddress || 'Zone 1-B San Carlos Tabaco City';
+  const resAddress = f.residentialAddress || f.operatorAddress || f.ownerAddress || 'Zone 1-B San Carlos Tabaco City';
+  const drvAddress = f.driverAddress || f.residentialAddress || f.operatorAddress || 'Zone 1-B San Carlos Tabaco City';
   const opContact = f.operatorContact || f.ownerContact || '';
 
+  const defaultExpDate = () => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().split('T')[0];
+  };
+
   const payload: any = {
-    application_no: f.applicationNo || '',
+    application_no: f.applicationNo || `APP-2026-${plate}`,
     city_plate_number: plate,
     mtop_number: plate,
     vehicle_category: f.vehicleCategory || (plate.startsWith('P-') ? 'Pedicab' : 'Tricycle'),
@@ -170,7 +188,7 @@ export function mapFranchiseRecordToDB(f: FranchiseRecord) {
     chassis_number: f.chassisNumber || '',
     receipt_number: f.receiptNumber || f.orNumber || '',
     or_number: f.orNumber || f.receiptNumber || '',
-    payment_date: f.paymentDate || null,
+    payment_date: cleanDateForDB(f.paymentDate),
     amount_paid: f.amountPaid !== undefined && f.amountPaid !== null ? Number(f.amountPaid) : null,
     email: f.email || f.gmail || '',
     driver_contact: f.driverContact || f.ownerContact || '',
@@ -187,9 +205,9 @@ export function mapFranchiseRecordToDB(f: FranchiseRecord) {
     driver_name: driverName,
     driver_address: drvAddress,
     driver_license_no: f.driverLicenseNo || '',
-    license_expiry: f.licenseExpiry || '',
-    registration_date: f.registrationDate || new Date().toISOString().split('T')[0],
-    expiration_date: f.expirationDate || '',
+    license_expiry: cleanDateForDB(f.licenseExpiry),
+    registration_date: cleanDateForDB(f.registrationDate) || new Date().toISOString().split('T')[0],
+    expiration_date: cleanDateForDB(f.expirationDate) || defaultExpDate(),
     route_parada: f.routeParada || '',
     standard_fare: f.standardFare || (f.vehicleCategory === 'Pedicab' ? '₱15.00 Minimum' : '₱20.00 Minimum'),
     fare_matrix: (() => {
@@ -212,7 +230,7 @@ export function mapFranchiseRecordToDB(f: FranchiseRecord) {
     violations_count: f.violationsCount || 0,
     documents_verified: f.documentsVerified ?? true,
     has_permanent_qr: f.hasPermanentQr ?? false,
-    qr_generated_date: f.qrGeneratedDate || null,
+    qr_generated_date: cleanDateForDB(f.qrGeneratedDate),
     driver_photo: f.driverPhoto || null,
   };
   if (isValidUuid) {
@@ -308,14 +326,21 @@ export async function fetchFranchiseRecordsFromSupabase(category: VehicleCategor
 
 /** 2. Save master franchise record (Used for Register Franchise) */
 export async function saveFranchiseRecordInSupabase(record: FranchiseRecord, category?: VehicleCategory) {
-  const cat = category || record.vehicleCategory;
-  const { records } = getTableNames(cat);
+  const cat = category || record.vehicleCategory || (record.cityPlateNumber?.startsWith('P-') ? 'Pedicab' : 'Tricycle');
+  const { records, qrCodes } = getTableNames(cat);
   const payload = mapFranchiseRecordToDB(record);
   const res = await postToTable(records, payload, 'city_plate_number');
 
+  const plate = record.cityPlateNumber || record.mtopNumber;
+
   // Also sync to dedicated driver_photos table if present
-  if (record.driverPhoto) {
+  if (record.driverPhoto && plate) {
     try {
+      // First delete any previous photo for this plate to avoid constraints/duplicates
+      await fetch(`${SUPABASE_URL}/rest/v1/driver_photos?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+        method: 'DELETE',
+        headers: getHeaders()
+      });
       await fetch(`${SUPABASE_URL}/rest/v1/driver_photos`, {
         method: 'POST',
         headers: {
@@ -323,12 +348,26 @@ export async function saveFranchiseRecordInSupabase(record: FranchiseRecord, cat
           'Prefer': 'return=minimal'
         },
         body: JSON.stringify({
-          city_plate_number: record.cityPlateNumber || record.mtopNumber,
-          mtop_number: record.mtopNumber || record.cityPlateNumber,
+          city_plate_number: plate,
+          mtop_number: plate,
           driver_name: record.driverName,
           vehicle_category: cat,
           driver_photo: record.driverPhoto,
           updated_at: new Date().toISOString()
+        })
+      });
+    } catch (err) {
+      console.warn('Dedicated driver_photos sync notice:', err);
+    }
+
+    // Also update driver_photo in system_qr_codes table
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          driver_photo: record.driverPhoto,
+          driver_name: record.driverName
         })
       });
     } catch { }
@@ -349,6 +388,7 @@ export async function savePermanentQRCodeInSupabase(data: {
   city_plate_number?: string;
   driver_name: string;
   driver_license_no: string;
+  driver_photo?: string;
   qr_payload: string;
   qr_code_image_url?: string;
 }, category: VehicleCategory = 'Tricycle') {
@@ -363,11 +403,12 @@ export async function savePermanentQRCodeInSupabase(data: {
     driver_license_no: data.driver_license_no || 'Verified',
     qr_payload: data.qr_payload,
     qr_code_image_url: qrImageUrl,
-    is_permanent: true,
     is_locked: true,
-    issued_by_admin: 'Admin Portal',
     generated_at: new Date().toISOString()
   };
+  if (data.driver_photo) {
+    updateFields.driver_photo = data.driver_photo;
+  }
   if (isValidUuid) {
     updateFields.franchise_id = data.franchise_id;
   }
@@ -412,10 +453,11 @@ export async function savePermanentQRCodeInSupabase(data: {
     driver_license_no: data.driver_license_no || 'Verified',
     qr_payload: data.qr_payload,
     qr_code_image_url: qrImageUrl,
-    is_permanent: true,
-    is_locked: true,
-    issued_by_admin: 'Admin Portal'
+    is_locked: true
   };
+  if (data.driver_photo) {
+    payload.driver_photo = data.driver_photo;
+  }
 
   if (isValidUuid) {
     payload.franchise_id = data.franchise_id;
