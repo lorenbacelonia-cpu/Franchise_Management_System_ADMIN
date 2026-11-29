@@ -107,9 +107,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMobileSidebar }) => {
               <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight whitespace-normal">
                 {currentMeta.title}
               </h1>
-              <span className="hidden sm:inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                Tricycle &amp; Pedicab Registry
-              </span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium hidden sm:block truncate">
               {currentMeta.subtitle}
