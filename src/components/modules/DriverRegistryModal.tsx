@@ -889,7 +889,7 @@ export const DriverRegistryModal: React.FC = () => {
                       type="button"
                       onClick={() => setEditVehicleCategory('Pedicab')}
                       className={`flex items-center justify-center space-x-1.5 rounded-lg px-3 py-2 text-xs font-extrabold border-2 transition-all cursor-pointer ${editVehicleCategory === 'Pedicab'
-                        ? 'bg-amber-500 border-amber-600 text-slate-950 shadow-xs'
+                        ? 'bg-blue-500 border-blue-600 text-slate-950 shadow-xs'
                         : 'bg-[#d8dfe6] border-[#c6cfd8] text-slate-700 hover:bg-white'
                         }`}
                     >
@@ -1274,7 +1274,7 @@ export const DriverRegistryModal: React.FC = () => {
                         ? 'bg-rose-100 text-rose-800 border border-rose-300 font-extrabold'
                         : editStatus === 'Expired'
                           ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                          : 'bg-amber-100 text-amber-800 border border-amber-200'
+                          : 'bg-blue-100 text-blue-800 border border-blue-200'
                       }`}>
                       {editStatus}
                     </span>
@@ -1483,7 +1483,7 @@ export const DriverRegistryModal: React.FC = () => {
                         {item.cityPlateNumber || item.mtopNumber}
                       </span>
                       <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${item.vehicleCategory === 'Pedicab'
-                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
                         : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                         }`}>
                         {item.vehicleCategory === 'Pedicab' ? 'Pedicab' : 'Tricycle'}
