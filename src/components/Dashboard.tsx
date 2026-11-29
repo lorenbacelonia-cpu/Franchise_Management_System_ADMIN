@@ -41,7 +41,7 @@ export const Dashboard: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar onOpenMobileSidebar={() => setMobileSidebarOpen(true)} />
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {activeModule === 'overview' && (
             <div className="space-y-6 animate-fadeIn">
               {/* Dashboard Date Filter Control */}

@@ -724,7 +724,8 @@ City Government of Tabaco, Albay`;
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* ── TOP ROLE TAB SELECTOR & MOBILE WEB PORTAL LINK ── */}
-      <div className="sticky top-[72px] z-20 bg-white/95 backdrop-blur-md rounded-2xl p-3 border border-slate-200 shadow-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="sticky top-0 sm:top-[72px] z-20 -mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 lg:-mt-8 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 lg:pt-8 pb-3 bg-slate-100">
+      <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Tab 1: Admin Users (First) */}
           <button
@@ -801,6 +802,7 @@ City Government of Tabaco, Albay`;
             </span>
           </button>
         </div>
+      </div>
       </div>
 
       {/* Global Alerts */}
