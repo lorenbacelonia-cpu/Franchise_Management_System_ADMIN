@@ -134,6 +134,8 @@ export function mapDBToFranchiseRecord(row: any): FranchiseRecord {
     orNumber: row.or_number || row.receipt_number || '',
     paymentDate: row.payment_date || (row.created_at ? row.created_at.split('T')[0] : ''),
     amountPaid: row.amount_paid !== undefined && row.amount_paid !== null ? Number(row.amount_paid) : 0,
+    email: row.email || row.gmail || '',
+    gmail: row.email || row.gmail || '',
   };
 
   record.qrCodeData = buildPermanentQrPayload(record);
@@ -1187,6 +1189,8 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   payment_date?: string;
   amount_paid?: string | number;
   vehicle_category?: VehicleCategory;
+  email?: string;
+  gmail?: string;
 }, category: VehicleCategory = 'Tricycle') {
   const cat = data.vehicle_category || category;
   const { records, qrCodes } = getTableNames(cat);
@@ -1224,6 +1228,10 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   if (data.driver_address !== undefined) updateBody.driver_address = data.driver_address;
   if (data.license_no !== undefined) updateBody.driver_license_no = data.license_no;
   if (data.availability !== undefined && !isSuspended) updateBody.availability = data.availability;
+  if (data.email !== undefined || data.gmail !== undefined) {
+    const cleanEmail = (data.email || data.gmail || '').trim().toLowerCase();
+    updateBody.email = cleanEmail;
+  }
 
   // Upload driver photo to Supabase Storage bucket `driver_photos` if it is a base64 data URL
   let resolvedDriverPhoto = data.driver_photo;

@@ -23,7 +23,8 @@ import {
   ShieldCheck,
   Printer,
   Camera,
-  Upload
+  Upload,
+  Mail
 } from 'lucide-react';
 import { formatTitleCase, formatCodeUpper } from '../../utils/formatters';
 import { cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../../utils/fareUtils';
@@ -1530,12 +1531,20 @@ export const DriverRegistryModal: React.FC = () => {
                           <Building2 className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                           <span>Franchise Operator</span>
                         </div>
-                        {item.operatorContact && (
-                          <span className="text-[10px] font-mono text-slate-500 flex items-center">
-                            <Phone className="h-3 w-3 mr-1 text-slate-400" />
-                            {item.operatorContact}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          {item.operatorContact && (
+                            <span className="text-[10px] font-mono text-slate-500 flex items-center">
+                              <Phone className="h-3 w-3 mr-1 text-slate-400" />
+                              {item.operatorContact}
+                            </span>
+                          )}
+                          {(item.email || item.gmail) && (
+                            <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md flex items-center gap-1" title={item.email || item.gmail}>
+                              <Mail className="h-2.5 w-2.5 text-emerald-600" />
+                              <span className="truncate max-w-[140px]">{item.email || item.gmail}</span>
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center space-x-2.5 pt-0.5">
                         <div className="h-8 w-8 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-black text-xs flex items-center justify-center shrink-0">

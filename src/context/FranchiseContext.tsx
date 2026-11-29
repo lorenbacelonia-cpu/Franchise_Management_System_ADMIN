@@ -1770,6 +1770,8 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       availability: driverData.availability,
       status: driverData.status ?? target?.status,
       qr_payload: updatedQrPayload,
+      email: driverData.email ?? driverData.gmail ?? target?.email ?? target?.gmail,
+      vehicle_category: cat,
     }, cat);
 
     setFranchises(prev => {

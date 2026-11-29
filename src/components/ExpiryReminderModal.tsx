@@ -164,16 +164,33 @@ export const ExpiryReminderModal: React.FC<ExpiryReminderModalProps> = ({
     setIsSavingContact(true);
     try {
       const plate = editingContactRecord.cityPlateNumber || editingContactRecord.mtopNumber;
+      const cleanEmail = inputGmail.trim().toLowerCase();
+      const cleanPhone = inputPhone.trim();
+
       await updateDriver(plate, {
         driverName: editingContactRecord.driverName,
-        contact: inputPhone.trim(),
-        operatorContact: inputPhone.trim(),
-        email: inputGmail.trim().toLowerCase(),
-        gmail: inputGmail.trim().toLowerCase(),
+        contact: cleanPhone,
+        operatorContact: cleanPhone,
+        email: cleanEmail,
+        gmail: cleanEmail,
+        vehicleCategory: editingContactRecord.vehicleCategory,
       });
+
+      // Synchronize preview drawer record if it is the unit being edited
+      if (previewDriver && (previewDriver.id === editingContactRecord.id || (previewDriver.cityPlateNumber || previewDriver.mtopNumber) === plate)) {
+        setPreviewDriver(prev => prev ? ({
+          ...prev,
+          email: cleanEmail,
+          gmail: cleanEmail,
+          operatorContact: cleanPhone,
+          ownerContact: cleanPhone,
+          driverContact: cleanPhone,
+        }) : null);
+      }
+
       setFeedback({
         type: 'success',
-        message: `Updated contact information for Unit ${plate} (${editingContactRecord.driverName})`,
+        message: `Permanent contact & Gmail (${cleanEmail || 'No Gmail'}) saved for Unit ${plate} (${editingContactRecord.driverName}). This is now permanently updated across the system and editable in Driver and Operator Management.`,
       });
       setEditingContactRecord(null);
     } catch (err: any) {
@@ -996,8 +1013,16 @@ export const ExpiryReminderModal: React.FC<ExpiryReminderModalProps> = ({
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[11px] font-bold text-indigo-900 flex items-center space-x-1">
                         <Smartphone className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>SMS Text to {getDriverContactNumber(previewDriver) || '(No Phone)'}</span>
+                        <span>SMS Text to {getDriverContactNumber(previewDriver) || '(No Phone Registered)'}</span>
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditContact(previewDriver)}
+                        className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                        title="Update permanent phone number"
+                      >
+                        Edit
+                      </button>
                     </div>
                     <div className="p-3 bg-white border border-indigo-200 rounded-2xl text-[11px] font-mono text-slate-800 whitespace-pre-wrap leading-relaxed shadow-xs">
                       {buildDriverSmsReminderText(previewDriver)}
@@ -1012,8 +1037,16 @@ export const ExpiryReminderModal: React.FC<ExpiryReminderModalProps> = ({
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[11px] font-bold text-emerald-900 flex items-center space-x-1">
                         <Mail className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Gmail to {getDriverGmail(previewDriver) || '(No Gmail)'}</span>
+                        <span>Gmail to {getDriverGmail(previewDriver) || '(No Gmail Registered)'}</span>
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditContact(previewDriver)}
+                        className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                        title="Update permanent Gmail address"
+                      >
+                        Edit
+                      </button>
                     </div>
                     <div className="p-2.5 bg-white border border-emerald-200 rounded-xl text-xs space-y-2 shadow-xs">
                       <p className="text-[11px] font-bold text-slate-900 border-b border-slate-100 pb-1.5">
