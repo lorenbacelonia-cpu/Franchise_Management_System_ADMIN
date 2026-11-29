@@ -378,7 +378,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (Array.isArray(parsed) && parsed.length > 0) {
           // Strictly purge any legacy mock accounts and normalize roles
           return parsed
-            .filter(a => a.name !== 'Maria Santos' && a.adminId !== 'ADM-2026-001' && a.adminId !== 'ADM-2026-002')
+            .filter(a => a && a.adminId && a.name !== 'Maria Santos')
             .map(a => ({
               ...a,
               role: normalizeAdminRole(a.role, a.adminId)
@@ -1081,10 +1081,18 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             console.warn('Auto-sync expired pedicab records notice:', err);
           });
         }
-        setFranchises(combinedDbRecords);
-        try {
-          localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(combinedDbRecords));
-        } catch { }
+        setFranchises(prev => {
+          if (combinedDbRecords.length > 0) {
+            try {
+              localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(combinedDbRecords));
+            } catch { }
+            return combinedDbRecords;
+          }
+          if (prev && prev.length > 0) {
+            return prev;
+          }
+          return [];
+        });
       }
 
       // Strictly deduplicate violations by ID from database

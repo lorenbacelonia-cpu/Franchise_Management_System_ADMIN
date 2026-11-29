@@ -36,6 +36,7 @@ interface FareRow {
 export const RegisterFranchiseModal: React.FC = () => {
   const {
     activeModule,
+    setActiveModule,
     addFranchise,
     vehicleCategory,
     setVehicleCategory,
@@ -423,6 +424,16 @@ export const RegisterFranchiseModal: React.FC = () => {
               </div>
 
               <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleReset();
+                    setActiveModule('franchise_records');
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer shrink-0"
+                >
+                  View in Records →
+                </button>
                 <button
                   type="button"
                   onClick={handleReset}
