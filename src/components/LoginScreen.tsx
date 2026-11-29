@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useFranchise } from '../context/FranchiseContext';
 import {
   Shield,
@@ -196,70 +196,72 @@ export const LoginScreen: React.FC = () => {
   };
 
   // Handle Login submission
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    // Restriction: disallow login from mobile web
-    if (isMobile) {
-      setError('Login is disabled on mobile web. Please use a desktop browser.');
+    const handleLoginSubmit = async (e: React.FormEvent) => {
+  // Restriction: disallow login from mobile web
+    // Mobile login restriction removed as per request
+
+  // Restriction: disallow Enforcer and Passenger accounts
+  const targetId = identifier.trim().toLowerCase();
+  const matchedAccount = registeredAdmins.find(
+    (a: any) =>
+      (a.adminId && a.adminId.toLowerCase() === targetId) ||
+      (a.email && a.email.toLowerCase() === targetId)
+  );
+  if (matchedAccount) {
+    const role = (matchedAccount.role || '').toLowerCase();
+    if (role === 'enforcer' || role === 'passenger') {
+      setError(`Login is not allowed for ${matchedAccount.role} accounts. Please contact the system administrator.`);
       return;
     }
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    
-    // If already 5 failed attempts, require Email Verification
-    if (failedAttempts >= 5) {
-      setError('Account is locked due to 5 failed login attempts. Please complete Email Verification to restore access.');
-      triggerEmailVerification();
-      return;
-    }
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
+  }
 
-    // If already 5 failed attempts, require Email Verification
-    if (failedAttempts >= 5) {
-      setError('Account is locked due to 5 failed login attempts. Please complete Email Verification to restore access.');
-      triggerEmailVerification();
-      return;
-    }
+  e.preventDefault();
+  setError(null);
+  setSuccess(null);
 
-    if (!identifier.trim()) {
-      setError('Please enter your Admin ID or Official Email.');
-      return;
-    }
-    if (!password) {
-      setError('Please enter your password.');
-      return;
-    }
+  // If already 5 failed attempts, require Email Verification
+  if (failedAttempts >= 5) {
+    setError('Account is locked due to 5 failed login attempts. Please complete Email Verification to restore access.');
+    triggerEmailVerification();
+    return;
+  }
 
-    setIsLoading(true);
+  if (!identifier.trim()) {
+    setError('Please enter your Admin ID or Official Email.');
+    return;
+  }
+  if (!password) {
+    setError('Please enter your password.');
+    return;
+  }
 
-    try {
-      const result = await loginAdmin(identifier, password, rememberMe);
-      setIsLoading(false);
-      if (!result.success) {
-        const nextAttempts = failedAttempts + 1;
-        setFailedAttempts(nextAttempts);
-        localStorage.setItem('trd_admin_failed_attempts', String(nextAttempts));
+  setIsLoading(true);
+  try {
+    const result = await loginAdmin(identifier, password, rememberMe);
+    setIsLoading(false);
+    if (!result.success) {
+      const nextAttempts = failedAttempts + 1;
+      setFailedAttempts(nextAttempts);
+      localStorage.setItem('trd_admin_failed_attempts', String(nextAttempts));
 
-        if (nextAttempts >= 5) {
-          setError('Security Lockout: 5 failed login attempts reached! Triggering Email Verification...');
-          setTimeout(() => {
-            triggerEmailVerification();
-          }, 600);
-        } else {
-          setError(`${result.error || 'Invalid credentials.'} (Attempt ${nextAttempts} of 5)`);
-        }
+      if (nextAttempts >= 5) {
+        setError('Security Lockout: 5 failed login attempts reached! Triggering Email Verification...');
+        setTimeout(() => {
+          triggerEmailVerification();
+        }, 600);
       } else {
-        // Success: reset attempts
-        setFailedAttempts(0);
-        localStorage.removeItem('trd_admin_failed_attempts');
+        setError(`${result.error || 'Invalid credentials.'} (Attempt ${nextAttempts} of 5)`);
       }
-    } catch (err: any) {
-      setIsLoading(false);
-      setError(err?.message || 'Authentication error. Please check your network connection.');
+    } else {
+      // Success: reset attempts
+      setFailedAttempts(0);
+      localStorage.removeItem('trd_admin_failed_attempts');
     }
-  };
+  } catch (err: any) {
+    setIsLoading(false);
+    setError(err?.message || 'Authentication error. Please check your network connection.');
+  }
+};
 
   // Handle Email Verification Code submission
   const handleVerifyCodeSubmit = async (e: React.FormEvent) => {

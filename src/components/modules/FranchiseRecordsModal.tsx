@@ -1299,23 +1299,21 @@ export const FranchiseRecordsModal: React.FC = () => {
                           <span>View</span>
                         </button>
 
-                        {item.hasPermanentQr && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleToggleInlineQr(item.id);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${inlineQrUnitId === item.id
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
-                              }`}
-                            title="Preview, download Word, or print QR code right on this page"
-                          >
-                            <QrCode className="h-3.5 w-3.5 shrink-0" />
-                            <span>{inlineQrUnitId === item.id ? 'Hide QR' : 'View / Print QR'}</span>
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleToggleInlineQr(item.id);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${inlineQrUnitId === item.id
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+                            }`}
+                          title="Preview, download Word, or print QR code right on this page"
+                        >
+                          <QrCode className="h-3.5 w-3.5 shrink-0" />
+                          <span>{inlineQrUnitId === item.id ? 'Hide QR' : 'View / Print QR'}</span>
+                        </button>
 
                         <button
                           type="button"

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useFranchise } from '../context/FranchiseContext';
+import { isRecordExpired } from '../utils/fareUtils';
 import {
   BarChart,
   Bar,
@@ -24,18 +25,19 @@ export const DashboardAnalyticsSection: React.FC = () => {
   // Filtered dataset
   const targetFranchises = useMemo(() => {
     if (vehicleFilter === 'all') return franchises;
-    return franchises.filter(f => f.vehicleCategory === vehicleFilter);
+    return franchises.filter(f => (f.vehicleCategory || '').toLowerCase() === vehicleFilter.toLowerCase());
   }, [franchises, vehicleFilter]);
 
   // Total counts
   const totalUnits = targetFranchises.length;
-  const activeUnits = targetFranchises.filter(f => f.status === 'Active').length;
-  const expiredUnits = targetFranchises.filter(f => f.status === 'Expired').length;
+  const activeUnits = targetFranchises.filter(f => f.status === 'Active' && !isRecordExpired(f.expirationDate)).length;
+  const expiredUnits = targetFranchises.filter(f => f.status === 'Expired' || isRecordExpired(f.expirationDate)).length;
   const pendingUnits = targetFranchises.filter(f => f.status === 'Pending Renewal').length;
+  const underReviewUnits = targetFranchises.filter(f => f.status === 'Under Review').length;
 
   // Tricycle & Pedicab breakdown
-  const tricycleCount = franchises.filter(f => f.vehicleCategory === 'Tricycle').length;
-  const pedicabCount = franchises.filter(f => f.vehicleCategory === 'Pedicab').length;
+  const tricycleCount = franchises.filter(f => (f.vehicleCategory || '').toLowerCase() === 'tricycle').length;
+  const pedicabCount = franchises.filter(f => (f.vehicleCategory || '').toLowerCase() === 'pedicab').length;
 
   // Monthly Trend Data for Bar Chart (Jan - Dec)
   const monthlyTrendData = useMemo(() => {
@@ -46,20 +48,26 @@ export const DashboardAnalyticsSection: React.FC = () => {
       let pedicabReg = 0;
       let renewals = 0;
 
-      franchises.forEach(f => {
+      targetFranchises.forEach(f => {
+        const isRenewal = Boolean(
+          f.status === 'Pending Renewal' ||
+          (f.applicationNo && f.applicationNo.toLowerCase().includes('ren')) ||
+          (f.nameChangeHistory && f.nameChangeHistory.length > 0)
+        );
+
         const regDate = f.registrationDate || f.paymentDate;
         if (regDate) {
           const d = new Date(regDate);
           if (!isNaN(d.getTime()) && d.getMonth() === idx) {
-            if (f.vehicleCategory === 'Pedicab') {
+            if (isRenewal) {
+              renewals++;
+            } else if ((f.vehicleCategory || '').toLowerCase() === 'pedicab') {
               pedicabReg++;
             } else {
               tricycleReg++;
             }
           }
-        }
-
-        if (f.expirationDate && (f.status === 'Active' || f.status === 'Pending Renewal')) {
+        } else if (f.expirationDate && (f.status === 'Active' || f.status === 'Pending Renewal')) {
           const d = new Date(f.expirationDate);
           if (!isNaN(d.getTime()) && d.getMonth() === idx) {
             renewals++;
@@ -75,32 +83,66 @@ export const DashboardAnalyticsSection: React.FC = () => {
         'Renewals': renewals,
       };
     });
-  }, [franchises]);
+  }, [targetFranchises]);
 
   // Pie Chart Data
   const fleetPieData = useMemo(() => {
-    const total = tricycleCount + pedicabCount;
-    if (total === 0) {
+    if (vehicleFilter === 'all') {
+      const total = tricycleCount + pedicabCount;
+      if (total === 0) {
+        return [
+          { name: 'Tricycle Units', value: 1, count: 0, color: '#10b981' },
+          { name: 'Pedicab Units', value: 1, count: 0, color: '#0ea5e9' },
+        ];
+      }
       return [
-        { name: 'Tricycle Units', value: 1, count: 0, color: '#10b981' },
-        { name: 'Pedicab Units', value: 1, count: 0, color: '#0ea5e9' },
+        {
+          name: 'Tricycles',
+          count: tricycleCount,
+          value: tricycleCount,
+          color: '#10b981', // emerald-500
+        },
+        {
+          name: 'Pedicabs',
+          count: pedicabCount,
+          value: pedicabCount,
+          color: '#0ea5e9', // sky-500
+        },
       ];
     }
-    return [
-      {
-        name: 'Tricycles',
-        count: tricycleCount,
-        value: tricycleCount,
-        color: '#10b981', // emerald-500
-      },
-      {
-        name: 'Pedicabs',
-        count: pedicabCount,
-        value: pedicabCount,
-        color: '#0ea5e9', // sky-500
-      },
-    ];
-  }, [tricycleCount, pedicabCount]);
+
+    // Single category breakdown by route / parada
+    const routeCounts: Record<string, number> = {};
+    targetFranchises.forEach(f => {
+      const r = f.routeParada?.trim() || 'Unassigned Route';
+      routeCounts[r] = (routeCounts[r] || 0) + 1;
+    });
+
+    const routeEntries = Object.entries(routeCounts).sort((a, b) => b[1] - a[1]);
+    if (routeEntries.length === 0) {
+      return [{ name: `No ${vehicleFilter} Units`, value: 1, count: 0, color: '#94a3b8' }];
+    }
+
+    const palette = ['#10b981', '#0ea5e9', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6'];
+    const topRoutes = routeEntries.slice(0, 5).map(([name, count], i) => ({
+      name,
+      count,
+      value: count,
+      color: palette[i % palette.length],
+    }));
+
+    const otherCount = routeEntries.slice(5).reduce((sum, [, c]) => sum + c, 0);
+    if (otherCount > 0) {
+      topRoutes.push({
+        name: 'Other Paradas',
+        count: otherCount,
+        value: otherCount,
+        color: '#94a3b8',
+      });
+    }
+
+    return topRoutes;
+  }, [vehicleFilter, targetFranchises, tricycleCount, pedicabCount]);
 
   const statusPieData = useMemo(() => {
     if (totalUnits === 0) {
@@ -112,12 +154,12 @@ export const DashboardAnalyticsSection: React.FC = () => {
       { name: 'Expired', count: expiredUnits, value: expiredUnits, color: '#ef4444' },
       {
         name: 'Under Review',
-        count: targetFranchises.filter(f => f.status === 'Under Review').length,
-        value: targetFranchises.filter(f => f.status === 'Under Review').length,
+        count: underReviewUnits,
+        value: underReviewUnits,
         color: '#6366f1',
       },
     ].filter(item => item.value > 0);
-  }, [totalUnits, activeUnits, pendingUnits, expiredUnits, targetFranchises]);
+  }, [totalUnits, activeUnits, pendingUnits, expiredUnits, underReviewUnits]);
 
   const currentPieData = pieMode === 'fleet' ? fleetPieData : statusPieData;
 
@@ -229,19 +271,25 @@ export const DashboardAnalyticsSection: React.FC = () => {
                 Monthly Registrations &amp; Renewals
               </h3>
               <p className="text-[11px] text-slate-500">
-                Annual record trends comparing Tricycle vs Pedicab
+                {vehicleFilter === 'all'
+                  ? 'Annual record trends comparing Tricycle vs Pedicab'
+                  : `Annual monthly registrations and renewals for ${vehicleFilter} units`}
               </p>
             </div>
 
             <div className="flex items-center space-x-2 text-[10px] font-bold">
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                Tricycle Reg
-              </span>
-              <span className="inline-flex items-center gap-1 text-sky-700">
-                <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
-                Pedicab Reg
-              </span>
+              {(vehicleFilter === 'all' || vehicleFilter === 'Tricycle') && (
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  Tricycle Reg
+                </span>
+              )}
+              {(vehicleFilter === 'all' || vehicleFilter === 'Pedicab') && (
+                <span className="inline-flex items-center gap-1 text-sky-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
+                  Pedicab Reg
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 text-amber-700">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                 Renewals
@@ -256,9 +304,13 @@ export const DashboardAnalyticsSection: React.FC = () => {
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip content={<CustomBarTooltip />} />
-                <Bar dataKey="Tricycle Reg" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={22} />
-                <Bar dataKey="Pedicab Reg" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={22} />
-                <Bar dataKey="Renewals" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={22} />
+                {(vehicleFilter === 'all' || vehicleFilter === 'Tricycle') && (
+                  <Bar dataKey="Tricycle Reg" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
+                )}
+                {(vehicleFilter === 'all' || vehicleFilter === 'Pedicab') && (
+                  <Bar dataKey="Pedicab Reg" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
+                )}
+                <Bar dataKey="Renewals" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -274,10 +326,18 @@ export const DashboardAnalyticsSection: React.FC = () => {
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-                Fleet &amp; Status Breakdown
+                {vehicleFilter === 'all'
+                  ? 'Fleet & Status Breakdown'
+                  : `${vehicleFilter} Breakdown`}
               </h3>
               <p className="text-[11px] text-slate-500">
-                {pieMode === 'fleet' ? 'Tricycle vs Pedicab proportion' : 'Permit status distribution'}
+                {vehicleFilter === 'all'
+                  ? pieMode === 'fleet'
+                    ? 'Tricycle vs Pedicab proportion'
+                    : 'Permit status distribution'
+                  : pieMode === 'fleet'
+                    ? `${vehicleFilter} route/parada distribution`
+                    : `${vehicleFilter} permit status distribution`}
               </p>
             </div>
 
@@ -290,7 +350,7 @@ export const DashboardAnalyticsSection: React.FC = () => {
                   pieMode === 'fleet' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Fleet
+                {vehicleFilter === 'all' ? 'Fleet' : 'Routes'}
               </button>
               <button
                 type="button"
@@ -336,11 +396,15 @@ export const DashboardAnalyticsSection: React.FC = () => {
 
           <div className="mt-3 pt-3 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
             <span>
-              {pieMode === 'fleet'
-                ? `${tricycleCount} Tricycles • ${pedicabCount} Pedicabs`
+              {vehicleFilter === 'all'
+                ? pieMode === 'fleet'
+                  ? `${tricycleCount} Tricycles • ${pedicabCount} Pedicabs`
+                  : `${activeUnits} Active • ${pendingUnits} Pending • ${expiredUnits} Expired`
                 : `${activeUnits} Active • ${pendingUnits} Pending • ${expiredUnits} Expired`}
             </span>
-            <span className="font-bold text-slate-700">{totalUnits} Total</span>
+            <span className="font-bold text-slate-700">
+              {totalUnits} Total {vehicleFilter === 'all' ? 'Units' : vehicleFilter}
+            </span>
           </div>
         </div>
 

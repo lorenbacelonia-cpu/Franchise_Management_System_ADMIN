@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useFranchise } from '../../context/FranchiseContext';
-import type { FranchiseStatus } from '../../types';
 import {
   CheckCircle2,
   QrCode,
@@ -67,7 +66,6 @@ export const RegisterFranchiseModal: React.FC = () => {
   const [modelMake, setModelMake] = useState('');
   const [color, setColor] = useState('');
   const [touristGuide, setTouristGuide] = useState<'Yes' | 'No'>('No');
-  const [status, setStatus] = useState<FranchiseStatus>('Active');
   const [paradaRoute, setParadaRoute] = useState('');
   const [cityPlateNo, setCityPlateNo] = useState('');
   const [expirationDate, setExpirationDate] = useState(() => {
@@ -956,14 +954,12 @@ export const RegisterFranchiseModal: React.FC = () => {
                   Status
                 </label>
                 <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as FranchiseStatus)}
-                  className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all cursor-pointer text-center"
+                  defaultValue="Active"
+                  disabled
+                  className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-bold text-emerald-800 cursor-not-allowed text-center opacity-95"
+                  title="Newly registered franchises are automatically set to Active"
                 >
                   <option value="Active">Active</option>
-                  <option value="Under Review">Under Review</option>
-                  <option value="Pending Renewal">Pending Renewal</option>
-                  <option value="Deactivated">Deactivated</option>
                 </select>
               </div>
             </div>
