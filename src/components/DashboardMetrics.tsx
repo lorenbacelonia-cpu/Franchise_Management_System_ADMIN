@@ -2,8 +2,8 @@ import React from 'react';
 import { useFranchise } from '../context/FranchiseContext';
 
 export const DashboardMetrics: React.FC = () => {
-  const { 
-    franchises, 
+  const {
+    franchises,
     setActiveModule
   } = useFranchise();
 
@@ -20,15 +20,18 @@ export const DashboardMetrics: React.FC = () => {
   const activeTricycle = categoryFranchises.filter(f => f.status === 'Active' && f.vehicleCategory === 'Tricycle').length;
   const activePedicab = categoryFranchises.filter(f => f.status === 'Active' && f.vehicleCategory === 'Pedicab').length;
 
-  const allExpiredCount = categoryFranchises.filter(f => f.status === 'Expired').length;
+  // 4. Metric 3: EXPIRED FRANCHISE (Combined, Tricycle, Pedicab)
+  const expiredTricycle = categoryFranchises.filter(f => (f.status === 'Expired' || f.status === 'Pending Renewal') && f.vehicleCategory === 'Tricycle').length;
+  const expiredPedicab = categoryFranchises.filter(f => (f.status === 'Expired' || f.status === 'Pending Renewal') && f.vehicleCategory === 'Pedicab').length;
+  const allExpiredCount = expiredTricycle + expiredPedicab;
 
   return (
     <div className="space-y-4 mb-8">
-      {/* Grid of 2 Main Metrics Cards: Total and Active */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
+      {/* Grid of 3 Main Metrics Cards: Total, Active, Expired */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
         {/* CARD 1: TOTAL FRANCHISES */}
-        <div 
+        <div
           onClick={() => setActiveModule('franchise_records')}
           className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md hover:border-indigo-300 cursor-pointer group relative overflow-hidden"
         >
@@ -89,15 +92,15 @@ export const DashboardMetrics: React.FC = () => {
             </div>
 
             <p className="mt-3 text-[11px] text-slate-400 italic">
-              {allExpiredCount > 0 
-                ? `Includes ${allExpiredCount} expired unit(s) requiring renewal` 
+              {allExpiredCount > 0
+                ? `Includes ${allExpiredCount} expired unit(s) requiring renewal`
                 : `Complete combined fleet in the Tabaco City registry`}
             </p>
           </div>
         </div>
 
         {/* CARD 2: TOTAL ACTIVE */}
-        <div 
+        <div
           onClick={() => setActiveModule('franchise_records')}
           className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md hover:border-emerald-300 cursor-pointer group relative overflow-hidden"
         >
@@ -159,6 +162,73 @@ export const DashboardMetrics: React.FC = () => {
 
             <p className="mt-3 text-[11px] text-slate-400 italic">
               Verified, non-expired units permitted on Tabaco City routes
+            </p>
+          </div>
+        </div>
+
+        {/* CARD 3: EXPIRED FRANCHISE */}
+        <div 
+          onClick={() => setActiveModule('franchise_records')}
+          className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md hover:border-rose-300 cursor-pointer group relative overflow-hidden"
+        >
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-rose-500 rounded-t-3xl" />
+          <div>
+            <div className="flex items-center space-x-2">
+              <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider text-[11px]">
+                Expired Franchise
+              </h3>
+              <span className="text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                Official Registry
+              </span>
+            </div>
+
+            {/* Combined Expired */}
+            <div className="mt-3 flex items-baseline space-x-2.5 flex-wrap">
+              <span className="text-4xl font-black text-slate-900 group-hover:text-rose-700 transition-colors">
+                {allExpiredCount}
+              </span>
+              <span className="text-xs font-semibold text-slate-500">
+                units
+              </span>
+            </div>
+
+            {/* DUAL BREAKDOWN: TRICYCLE & PEDICAB */}
+            <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
+              {/* Expired Tricycle */}
+              <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-rose-900">
+                    Tricycle
+                  </span>
+                  <span className="text-[10px] font-bold text-rose-700 bg-rose-100/80 px-1.5 py-0.2 rounded-full">
+                    Expired
+                  </span>
+                </div>
+                <div className="mt-1 flex items-baseline space-x-1">
+                  <span className="text-xl font-black text-rose-800">{expiredTricycle}</span>
+                  <span className="text-[10px] text-rose-600 font-medium">units</span>
+                </div>
+              </div>
+
+              {/* Expired Pedicab */}
+              <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-rose-900">
+                    Pedicab
+                  </span>
+                  <span className="text-[10px] font-bold text-rose-700 bg-rose-100/80 px-1.5 py-0.2 rounded-full">
+                    Expired
+                  </span>
+                </div>
+                <div className="mt-1 flex items-baseline space-x-1">
+                  <span className="text-xl font-black text-rose-800">{expiredPedicab}</span>
+                  <span className="text-[10px] text-rose-600 font-medium">units</span>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-3 text-[11px] text-slate-400 italic">
+              Past permit expiration date
             </p>
           </div>
         </div>

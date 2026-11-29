@@ -1049,10 +1049,21 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ]);
 
       if (Array.isArray(dbActivityLogs)) {
-        setActivityLogs(dbActivityLogs);
-        try {
-          localStorage.setItem(STORAGE_KEY_ACTIVITY_LOGS, JSON.stringify(dbActivityLogs));
-        } catch { }
+        setActivityLogs(prev => {
+          const dbIds = new Set(dbActivityLogs.map(l => l.id));
+          const unsyncedLocal = (prev || []).filter(l => l && l.id && !dbIds.has(l.id));
+          // Push any local-only logs to Supabase so they persist across devices/sessions
+          unsyncedLocal.forEach(logItem => {
+            saveAdminActivityLogInSupabase(logItem).catch(() => { });
+          });
+          const merged = [...unsyncedLocal, ...dbActivityLogs]
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .slice(0, 200);
+          try {
+            localStorage.setItem(STORAGE_KEY_ACTIVITY_LOGS, JSON.stringify(merged));
+          } catch { }
+          return merged;
+        });
       }
 
       // Synchronize live admin accounts from database across all browsers
@@ -1282,6 +1293,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       { mod: 'reports', reason: `New registration added to analytics` },
     ]);
 
+    logAdminActivity(
+      `Registered New ${targetCategory} Franchise (${newRecord.cityPlateNumber || newRecord.mtopNumber})`,
+      `Operator: ${newRecord.operatorName} | Driver: ${newRecord.driverName}`,
+      'register_franchise',
+      'Franchise'
+    );
+
     return id;
   };
 
@@ -1317,6 +1335,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     setFranchises(prev => prev.filter(f => f.id !== id && !((f.mtopNumber === plate || f.cityPlateNumber === plate) && f.vehicleCategory === target.vehicleCategory)));
     await deleteFranchiseRecordInSupabase(id, plate, target.vehicleCategory);
+
+    logAdminActivity(
+      `Deleted Franchise Record (${plate})`,
+      `Driver: ${target.driverName} | Reason: ${customReason || 'Authorized removal'}`,
+      'franchise_records',
+      'Franchise'
+    );
   };
 
   const generatePermanentQr = async (id: string) => {
@@ -1518,6 +1543,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       return item;
     }));
+
+    logAdminActivity(
+      `Recorded Violation for Plate ${data.cityPlateNumber || data.mtopNumber}`,
+      `${data.violationType} (Fine: ₱${Number(data.fineAmount || 0).toLocaleString()})`,
+      'violation_entry',
+      'Violation'
+    );
   };
 
   const updateViolationStatus = async (id: string, status: 'Pending' | 'Settled', remarks?: string) => {
@@ -1534,6 +1566,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
     }
     setViolations(prev => prev.map(v => v.id === id ? { ...v, status, remarks: remarks || v.remarks } : v));
+
+    logAdminActivity(
+      `Marked Violation ${status} (${targetViol?.cityPlateNumber || id})`,
+      `${targetViol?.violationType || 'Violation'}${remarks ? ` — ${remarks}` : ''}`,
+      'violation_entry',
+      'Violation'
+    );
   };
 
   const updateDriver = async (
@@ -1946,6 +1985,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return f;
     }));
     await deleteViolationInSupabase(id, vehicleCategory, (target as any)?.evidenceImage || (target as any)?.evidence_image);
+
+    logAdminActivity(
+      `Deleted Violation Citation (${target.cityPlateNumber || target.mtopNumber})`,
+      `${target.violationType} — ${customReason || 'Authorized removal'}`,
+      'violation_entry',
+      'Violation'
+    );
   };
 
   const updateComplaintStatus = async (
@@ -1963,6 +2009,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       issueType: target?.issueType,
       adminRemarks: adminRemarks || target?.adminRemarks
     });
+
+    logAdminActivity(
+      `Updated Passenger Report to ${status} (${target?.cityPlateNumber || id})`,
+      `${target?.issueType || 'Passenger Complaint'}${adminRemarks ? ` — ${adminRemarks}` : ''}`,
+      'pending_reviews',
+      'Complaint'
+    );
   };
 
   const deleteComplaint = async (id: string, customReason?: string) => {
@@ -1996,6 +2049,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     setComplaints(prev => prev.filter(c => c.id !== id));
     await deletePassengerComplaintFromSupabase(id, target?.evidenceImage);
+
+    logAdminActivity(
+      `Deleted Passenger Report (${target.cityPlateNumber})`,
+      `${target.issueType} — ${customReason || 'Authorized removal'}`,
+      'pending_reviews',
+      'Complaint'
+    );
   };
 
   const addComplaintReply = async (complaintId: string, message: string) => {

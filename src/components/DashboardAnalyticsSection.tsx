@@ -285,10 +285,10 @@ export const DashboardAnalyticsSection: React.FC = () => {
         <div
           onClick={() => setPieMode('status')}
           className="bg-rose-50/60 border border-rose-200/80 hover:border-rose-400 rounded-2xl p-3.5 cursor-pointer transition-all duration-200 hover:shadow-md hover:scale-[1.02] active:scale-98 select-none"
-          title="Click to inspect status breakdown for expired permits"
+          title="Click to inspect status breakdown for expired franchises"
         >
           <p className="text-[10px] font-bold text-rose-800 uppercase tracking-wider">
-            Expired Permits
+            Expired Franchise
           </p>
           <div className="mt-1 flex items-baseline space-x-2">
             <span className="text-2xl font-black text-rose-900">{expiredUnits}</span>
