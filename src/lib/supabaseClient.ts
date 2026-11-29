@@ -1480,20 +1480,8 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
     const data = await res.json();
     if (!Array.isArray(data)) return [];
     return data.map((c: any) => {
-      let evidenceImg = c.evidence_url || c.evidence_image || c.attachment_url || c.photo_url || c.image_url || undefined;
-      if (evidenceImg && typeof evidenceImg === 'string') {
-        const trimmed = evidenceImg.trim();
-        if (!trimmed || trimmed === 'null' || trimmed === 'undefined') {
-          evidenceImg = undefined;
-        } else if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://') && !trimmed.startsWith('data:') && !trimmed.startsWith('blob:')) {
-          evidenceImg = trimmed.startsWith('/storage/')
-            ? `${SUPABASE_URL}${trimmed}`
-            : `${SUPABASE_URL}/storage/v1/object/public/complaint_evidence/${trimmed}`;
-        } else {
-          evidenceImg = trimmed;
-        }
-      }
-      const evidenceFile = c.evidence_filename || c.attachment_name || (evidenceImg ? 'Passenger Evidence Photo' : undefined);
+      const evidenceImg = c.evidence_image || c.evidence_url || c.attachment_url || undefined;
+      const evidenceFile = c.evidence_filename || c.attachment_name || undefined;
 
       const descriptionMsg: ComplaintChatMessage = {
         id: `msg-desc-${c.id}`,
@@ -1838,12 +1826,17 @@ export async function fetchEnforcersFromSupabase(): Promise<EnforcerAccount[]> {
           seenBadges.add(uname);
 
           const rawFullname = String(row.fullname || uname).trim();
-          let parsedName = rawFullname;
+          const isRestricted = rawFullname.toUpperCase().includes('[RESTRICTED]') ||
+            String(row.status || '').toLowerCase() === 'restricted' ||
+            String(row.status || '').toLowerCase() === 'inactive';
+
+          const cleanFullname = rawFullname.replace(/\[RESTRICTED\]/gi, '').trim();
+          let parsedName = cleanFullname;
           let parsedEmail = '';
           let parsedArea = '';
           let parsedContact = '';
 
-          const emailMatch = rawFullname.match(/\[(.*?)\]/);
+          const emailMatch = cleanFullname.match(/\[(.*?)\]/);
           if (emailMatch && emailMatch[1]) {
             parsedEmail = emailMatch[1].trim();
             parsedName = parsedName.replace(/\[(.*?)\]/, '').trim();
@@ -1851,13 +1844,13 @@ export async function fetchEnforcersFromSupabase(): Promise<EnforcerAccount[]> {
             parsedEmail = row.email;
           }
 
-          const areaMatch = rawFullname.match(/\((.*?)\)/);
+          const areaMatch = cleanFullname.match(/\((.*?)\)/);
           if (areaMatch && areaMatch[1]) {
             parsedArea = areaMatch[1].trim();
             parsedName = parsedName.replace(/\((.*?)\)/, '').trim();
           }
 
-          const contactMatch = rawFullname.match(/\{(.*?)\}/);
+          const contactMatch = cleanFullname.match(/\{(.*?)\}/);
           if (contactMatch && contactMatch[1]) {
             parsedContact = contactMatch[1].trim();
             parsedName = parsedName.replace(/\{(.*?)\}/, '').trim();
@@ -1872,7 +1865,7 @@ export async function fetchEnforcersFromSupabase(): Promise<EnforcerAccount[]> {
             assignedArea: parsedArea || 'Poblacion / Centro District',
             password: row.password,
             createdAt: row.created_at || new Date().toISOString(),
-            status: 'Active',
+            status: isRestricted ? 'Restricted' : 'Active',
             createdBy: 'TRD Administrator'
           });
         }
@@ -1897,10 +1890,17 @@ export async function fetchPassengerAccountsFromSupabase(): Promise<PassengerAcc
           const uname = String(row.username || '').trim();
           if (!uname || seenUsernames.has(uname.toLowerCase())) continue;
           seenUsernames.add(uname.toLowerCase());
+
+          const rawFullname = String(row.fullname || uname).trim();
+          const isRestricted = rawFullname.toUpperCase().includes('[RESTRICTED]') ||
+            String(row.status || '').toLowerCase() === 'restricted';
+          const cleanName = rawFullname.replace(/\[RESTRICTED\]/gi, '').trim();
+
           passengers.push({
             id: row.id,
             username: uname,
-            fullname: row.fullname || uname,
+            fullname: cleanName || uname,
+            status: isRestricted ? 'Restricted' : 'Active',
             createdAt: row.created_at || new Date().toISOString()
           });
         }
@@ -1910,6 +1910,66 @@ export async function fetchPassengerAccountsFromSupabase(): Promise<PassengerAcc
     console.warn('Could not fetch passenger accounts from Supabase:', e);
   }
   return passengers;
+}
+
+/** Toggle restriction for a traffic enforcer in Supabase account_enforcer_mobile */
+export async function toggleEnforcerRestrictionInSupabase(badgeNumber: string, shouldRestrict: boolean): Promise<boolean> {
+  try {
+    const cleanBadge = badgeNumber.trim().toUpperCase();
+    const fetchRes = await fetch(`${SUPABASE_URL}/rest/v1/account_enforcer_mobile?username=eq.${encodeURIComponent(cleanBadge)}`, {
+      headers: getHeaders()
+    });
+    if (!fetchRes.ok) return false;
+    const rows = await fetchRes.json();
+    if (!rows || rows.length === 0) return false;
+
+    const row = rows[0];
+    let newFullname = String(row.fullname || '').replace(/\[RESTRICTED\]/gi, '').trim();
+    if (shouldRestrict) {
+      newFullname = `${newFullname} [RESTRICTED]`;
+    }
+
+    const payload: any = { fullname: newFullname };
+    const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/account_enforcer_mobile?username=eq.${encodeURIComponent(cleanBadge)}`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(payload)
+    });
+    return patchRes.ok;
+  } catch (err) {
+    console.error('Failed to toggle enforcer restriction in Supabase:', err);
+    return false;
+  }
+}
+
+/** Toggle restriction for a passenger in Supabase account_passenger_mobile */
+export async function togglePassengerRestrictionInSupabase(username: string, shouldRestrict: boolean): Promise<boolean> {
+  try {
+    const cleanUser = username.trim();
+    const fetchRes = await fetch(`${SUPABASE_URL}/rest/v1/account_passenger_mobile?username=eq.${encodeURIComponent(cleanUser)}`, {
+      headers: getHeaders()
+    });
+    if (!fetchRes.ok) return false;
+    const rows = await fetchRes.json();
+    if (!rows || rows.length === 0) return false;
+
+    const row = rows[0];
+    let newFullname = String(row.fullname || '').replace(/\[RESTRICTED\]/gi, '').trim();
+    if (shouldRestrict) {
+      newFullname = `${newFullname} [RESTRICTED]`;
+    }
+
+    const payload: any = { fullname: newFullname };
+    const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/account_passenger_mobile?username=eq.${encodeURIComponent(cleanUser)}`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(payload)
+    });
+    return patchRes.ok;
+  } catch (err) {
+    console.error('Failed to toggle passenger restriction in Supabase:', err);
+    return false;
+  }
 }
 
 /** 17. Save Traffic Enforcer account to Supabase account_enforcer_mobile */

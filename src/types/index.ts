@@ -227,6 +227,7 @@ export interface PassengerAccount {
   username: string;
   fullname: string;
   createdAt?: string;
+  status?: 'Active' | 'Restricted';
 }
 
 export interface EnforcerAccount {
@@ -239,7 +240,7 @@ export interface EnforcerAccount {
   password?: string;
   createdAt?: string;
   createdBy?: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Restricted';
 }
 
 export interface DeletionLog {

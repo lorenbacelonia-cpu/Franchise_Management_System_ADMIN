@@ -49,7 +49,9 @@ import {
   fetchEnforcersFromSupabase,
   saveEnforcerAccountInSupabase,
   deleteEnforcerAccountInSupabase,
+  toggleEnforcerRestrictionInSupabase,
   fetchPassengerAccountsFromSupabase,
+  togglePassengerRestrictionInSupabase,
   fetchAdminActivityLogsFromSupabase,
   saveAdminActivityLogInSupabase
 } from '../lib/supabaseClient';
@@ -84,8 +86,10 @@ interface FranchiseContextType {
   enforcers: EnforcerAccount[];
   registerEnforcer: (account: Omit<EnforcerAccount, 'createdAt'>, options?: { adminPasscode?: string }) => Promise<{ success: boolean; error?: string }>;
   deleteEnforcer: (badgeNumber: string, options?: { adminPasscode?: string }) => Promise<{ success: boolean; error?: string }>;
+  toggleEnforcerRestriction: (badgeNumber: string, shouldRestrict?: boolean) => Promise<{ success: boolean; error?: string }>;
   syncEnforcersFromDatabase: () => Promise<void>;
   passengerAccounts: PassengerAccount[];
+  togglePassengerRestriction: (username: string, shouldRestrict?: boolean) => Promise<{ success: boolean; error?: string }>;
   syncPassengerAccountsFromDatabase: () => Promise<void>;
   loginAdmin: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; error?: string; admin?: AdminUser }>;
   loginWithEmailVerification: (emailOrId: string, rememberMe?: boolean) => Promise<{ success: boolean; error?: string; admin?: AdminUser }>;
@@ -974,6 +978,87 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     return { success: true };
   }, [enforcers, currentAdmin]);
+
+  const toggleEnforcerRestriction = useCallback(async (
+    badgeNumber: string,
+    shouldRestrict?: boolean
+  ) => {
+    const cleanBadge = badgeNumber.trim().toUpperCase();
+    const target = enforcers.find(e => e.badgeNumber.toUpperCase() === cleanBadge);
+    if (!target) {
+      return { success: false, error: 'Enforcer account not found.' };
+    }
+
+    const nextStatus = shouldRestrict !== undefined 
+      ? (shouldRestrict ? 'Restricted' : 'Active')
+      : (target.status === 'Restricted' ? 'Active' : 'Restricted');
+
+    const updated = enforcers.map(e => {
+      if (e.badgeNumber.toUpperCase() === cleanBadge) {
+        return { ...e, status: nextStatus as 'Active' | 'Restricted' };
+      }
+      return e;
+    });
+
+    setEnforcers(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY_ENFORCERS, JSON.stringify(updated));
+    } catch { }
+
+    try {
+      await toggleEnforcerRestrictionInSupabase(cleanBadge, nextStatus === 'Restricted');
+    } catch (err) {
+      console.warn('Notice updating enforcer restriction in Supabase:', err);
+    }
+
+    logAdminActivity(
+      nextStatus === 'Restricted' ? 'Restrict Enforcer Account' : 'Lift Enforcer Account Restriction',
+      `Officer ${target.name} (${cleanBadge}) mobile citation access was ${nextStatus === 'Restricted' ? 'restricted' : 'restored'}.`,
+      'System Access',
+      'User'
+    );
+
+    return { success: true };
+  }, [enforcers, currentAdmin, logAdminActivity]);
+
+  const togglePassengerRestriction = useCallback(async (
+    username: string,
+    shouldRestrict?: boolean
+  ) => {
+    const cleanUser = username.trim();
+    const target = passengerAccounts.find(p => p.username.toLowerCase() === cleanUser.toLowerCase());
+    if (!target) {
+      return { success: false, error: 'Passenger account not found.' };
+    }
+
+    const nextStatus = shouldRestrict !== undefined
+      ? (shouldRestrict ? 'Restricted' : 'Active')
+      : (target.status === 'Restricted' ? 'Active' : 'Restricted');
+
+    const updated = passengerAccounts.map(p => {
+      if (p.username.toLowerCase() === cleanUser.toLowerCase()) {
+        return { ...p, status: nextStatus as 'Active' | 'Restricted' };
+      }
+      return p;
+    });
+
+    setPassengerAccounts(updated);
+
+    try {
+      await togglePassengerRestrictionInSupabase(cleanUser, nextStatus === 'Restricted');
+    } catch (err) {
+      console.warn('Notice updating passenger restriction in Supabase:', err);
+    }
+
+    logAdminActivity(
+      nextStatus === 'Restricted' ? 'Restrict Commuter Account' : 'Lift Commuter Account Restriction',
+      `Commuter account @${cleanUser} (${target.fullname}) mobile scanner access was ${nextStatus === 'Restricted' ? 'restricted' : 'restored'}.`,
+      'System Access',
+      'User'
+    );
+
+    return { success: true };
+  }, [passengerAccounts, currentAdmin, logAdminActivity]);
 
   const deleteAdmin = useCallback(async (
     adminId: string,
@@ -2225,8 +2310,10 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         enforcers,
         registerEnforcer,
         deleteEnforcer,
+        toggleEnforcerRestriction,
         syncEnforcersFromDatabase,
         passengerAccounts,
+        togglePassengerRestriction,
         syncPassengerAccountsFromDatabase,
         loginAdmin,
         loginWithEmailVerification,

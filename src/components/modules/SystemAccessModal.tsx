@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useFranchise } from '../../context/FranchiseContext';
-import type { EnforcerAccount, AdminAccount } from '../../types';
+import type { EnforcerAccount, AdminAccount, PassengerAccount } from '../../types';
 import { DEFAULT_MOBILE_VERIFIER_URL } from '../../utils/fareUtils';
 import {
   UserPlus,
@@ -26,7 +26,8 @@ import {
   Printer,
   Smartphone,
   Check,
-  UserCheck
+  UserCheck,
+  Ban
 } from 'lucide-react';
 import {
   validateName,
@@ -48,7 +49,9 @@ export const SystemAccessModal: React.FC = () => {
     enforcers,
     registerEnforcer,
     deleteEnforcer,
+    toggleEnforcerRestriction,
     passengerAccounts,
+    togglePassengerRestriction,
   } = useFranchise();
 
   // Helper to generate a secure, readable system-provided password
@@ -606,6 +609,56 @@ City Government of Tabaco, Albay`;
     }
   };
 
+  // ── 2c. RESTRICTION TOGGLES (Mobile Scanner Access Control) ──
+  const [restrictingBadge, setRestrictingBadge] = useState<string | null>(null);
+  const [restrictingUser, setRestrictingUser] = useState<string | null>(null);
+
+  const handleToggleEnforcerRestriction = async (enf: EnforcerAccount) => {
+    setError(null);
+    setSuccess(null);
+    setRestrictingBadge(enf.badgeNumber);
+    try {
+      const isCurrentlyRestricted = enf.status === 'Restricted';
+      const res = await toggleEnforcerRestriction(enf.badgeNumber);
+      if (res.success) {
+        setSuccess(
+          isCurrentlyRestricted
+            ? `Mobile scanner access restored for Officer ${enf.name} (${enf.badgeNumber}). Officer can now log in to the mobile scanner.`
+            : `Mobile scanner access restricted for Officer ${enf.name} (${enf.badgeNumber}). Officer is now blocked from logging in to the mobile scanner.`
+        );
+      } else {
+        setError(res.error || 'Failed to update enforcer restriction status.');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Error updating enforcer restriction.');
+    } finally {
+      setRestrictingBadge(null);
+    }
+  };
+
+  const handleTogglePassengerRestriction = async (citizen: PassengerAccount) => {
+    setError(null);
+    setSuccess(null);
+    setRestrictingUser(citizen.username);
+    try {
+      const isCurrentlyRestricted = citizen.status === 'Restricted';
+      const res = await togglePassengerRestriction(citizen.username);
+      if (res.success) {
+        setSuccess(
+          isCurrentlyRestricted
+            ? `Mobile scanner access restored for commuter @${citizen.username}. Passenger can now log in to the mobile scanner.`
+            : `Mobile scanner access restricted for commuter @${citizen.username}. Passenger is now blocked from logging in to the mobile scanner.`
+        );
+      } else {
+        setError(res.error || 'Failed to update commuter restriction status.');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Error updating commuter restriction.');
+    } finally {
+      setRestrictingUser(null);
+    }
+  };
+
   // ── 3. SUBMIT ADMIN ACCOUNT ──
   const handleCreateAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1154,9 +1207,17 @@ City Government of Tabaco, Albay`;
                           </p>
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-900 text-emerald-400 shrink-0">
-                        {enf.badgeNumber}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {enf.status === 'Restricted' && (
+                          <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 border border-rose-200 flex items-center gap-1">
+                            <Ban className="h-2.5 w-2.5 text-rose-600" />
+                            Restricted
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-900 text-emerald-400">
+                          {enf.badgeNumber}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-[10px]">
@@ -1166,6 +1227,31 @@ City Government of Tabaco, Albay`;
                       </div>
 
                       <div className="flex items-center space-x-1.5 shrink-0">
+                        {/* Restriction Toggle Button */}
+                        <button
+                          type="button"
+                          disabled={restrictingBadge === enf.badgeNumber}
+                          onClick={() => handleToggleEnforcerRestriction(enf)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer flex items-center space-x-1 ${
+                            enf.status === 'Restricted'
+                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
+                              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                          }`}
+                          title={enf.status === 'Restricted' ? 'Unrestrict officer mobile scanner access' : 'Restrict officer from mobile scanner login'}
+                        >
+                          {enf.status === 'Restricted' ? (
+                            <>
+                              <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                              <span>Unrestrict</span>
+                            </>
+                          ) : (
+                            <>
+                              <Ban className="h-3 w-3 text-rose-600" />
+                              <span>Restrict</span>
+                            </>
+                          )}
+                        </button>
+
                         {/* Notify via Gmail Button */}
                         <button
                           type="button"
@@ -1583,17 +1669,57 @@ City Government of Tabaco, Albay`;
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono text-[9px] font-bold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 shrink-0">
-                      Commuter
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {citizen.status === 'Restricted' ? (
+                        <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 border border-rose-200 flex items-center gap-1">
+                          <Ban className="h-2.5 w-2.5 text-rose-600" />
+                          Restricted
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[9px] font-bold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800">
+                          Commuter
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-[10px] text-slate-500 font-medium">
                     <span>Registered: {citizen.createdAt ? new Date(citizen.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Verified User'}</span>
-                    <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                      Active Mobile
-                    </span>
+                    <div className="flex items-center space-x-2">
+                      <span className={`inline-flex items-center gap-1 font-bold ${
+                        citizen.status === 'Restricted' ? 'text-rose-600' : 'text-emerald-600'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          citizen.status === 'Restricted' ? 'bg-rose-500' : 'bg-emerald-500'
+                        }`}></span>
+                        {citizen.status === 'Restricted' ? 'Scanner Blocked' : 'Active Mobile'}
+                      </span>
+
+                      {/* Restrict / Unrestrict Passenger Toggle Button */}
+                      <button
+                        type="button"
+                        disabled={restrictingUser === citizen.username}
+                        onClick={() => handleTogglePassengerRestriction(citizen)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer flex items-center space-x-1 ${
+                          citizen.status === 'Restricted'
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
+                            : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                        }`}
+                        title={citizen.status === 'Restricted' ? 'Unrestrict commuter mobile scanner access' : 'Restrict commuter from mobile scanner login'}
+                      >
+                        {citizen.status === 'Restricted' ? (
+                          <>
+                            <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                            <span>Unrestrict</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="h-3 w-3 text-rose-600" />
+                            <span>Restrict</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
