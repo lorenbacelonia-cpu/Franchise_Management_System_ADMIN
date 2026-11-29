@@ -1284,7 +1284,7 @@ export const FranchiseRecordsModal: React.FC = () => {
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                      <div className="inline-flex items-center justify-center gap-1.5 flex-nowrap">
                         {/* VIEW DETAILS & PREVIOUS TRANSACTIONS BUTTON */}
                         <button
                           type="button"
@@ -1292,7 +1292,7 @@ export const FranchiseRecordsModal: React.FC = () => {
                             setViewDetailsRecord(item);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 whitespace-nowrap shadow-2xs"
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 whitespace-nowrap shrink-0 shadow-2xs"
                           title="View complete driver profile, operator details, and transaction history"
                         >
                           <Eye className="h-3.5 w-3.5 text-slate-700 shrink-0" />
@@ -1306,7 +1306,7 @@ export const FranchiseRecordsModal: React.FC = () => {
                               handleToggleInlineQr(item.id);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${inlineQrUnitId === item.id
+                            className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${inlineQrUnitId === item.id
                               ? 'bg-slate-900 text-white border-slate-900'
                               : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
                               }`}
@@ -1320,7 +1320,7 @@ export const FranchiseRecordsModal: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setFranchiseToDelete(item)}
-                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap shrink-0"
                         >
                           <Trash2 className="h-3.5 w-3.5 text-rose-600 shrink-0" />
                           <span>Delete</span>
