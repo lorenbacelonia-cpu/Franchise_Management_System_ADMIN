@@ -997,7 +997,7 @@ export const FranchiseRecordsModal: React.FC = () => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                     <tr>
-                      <th className="px-3.5 py-2.5 w-28 whitespace-nowrap">Date / Time</th>
+                      <th className="px-3.5 py-2.5 w-28 whitespace-nowrap">Date</th>
                       <th className="px-3.5 py-2.5 w-36 whitespace-nowrap">Transaction Type</th>
                       <th className="px-3.5 py-2.5">Transaction Details &amp; Changes</th>
                       <th className="px-3.5 py-2.5 w-52 whitespace-nowrap">Amount Paid &amp; Purpose</th>
