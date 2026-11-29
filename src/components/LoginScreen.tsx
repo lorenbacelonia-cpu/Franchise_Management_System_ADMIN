@@ -34,6 +34,14 @@ import {
 export const LoginScreen: React.FC = () => {
   const { loginAdmin, loginWithEmailVerification, registerAdmin, registeredAdmins } = useFranchise();
 
+  // Mobile detection state
+  const [isMobile, setIsMobile] = useState<boolean>(false);
+  useEffect(() => {
+    const ua = navigator.userAgent || navigator.vendor || (window as any).opera;
+    const mobile = /Mobi|Android|iPhone|iPad|iPod/.test(ua);
+    setIsMobile(mobile);
+  }, []);
+
   // Mode: 'login' | 'signup'
   const [mode, setMode] = useState<'login' | 'signup'>('login');
 
@@ -189,6 +197,21 @@ export const LoginScreen: React.FC = () => {
 
   // Handle Login submission
   const handleLoginSubmit = async (e: React.FormEvent) => {
+    // Restriction: disallow login from mobile web
+    if (isMobile) {
+      setError('Login is disabled on mobile web. Please use a desktop browser.');
+      return;
+    }
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    
+    // If already 5 failed attempts, require Email Verification
+    if (failedAttempts >= 5) {
+      setError('Account is locked due to 5 failed login attempts. Please complete Email Verification to restore access.');
+      triggerEmailVerification();
+      return;
+    }
     e.preventDefault();
     setError(null);
     setSuccess(null);

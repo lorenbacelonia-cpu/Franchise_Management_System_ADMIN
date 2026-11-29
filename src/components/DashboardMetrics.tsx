@@ -178,7 +178,7 @@ export const DashboardMetrics: React.FC = () => {
         </div>
 
         {/* CARD 3: EXPIRED FRANCHISE */}
-        <div 
+        <div
           onClick={() => setActiveModule('franchise_records')}
           className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md hover:border-rose-300 cursor-pointer group relative overflow-hidden"
         >
