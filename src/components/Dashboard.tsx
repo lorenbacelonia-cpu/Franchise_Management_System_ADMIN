@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useFranchise } from '../context/FranchiseContext';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
+import { DashboardDateFilter } from './DashboardDateFilter';
 import { DashboardMetrics } from './DashboardMetrics';
 import { DashboardAnalyticsSection } from './DashboardAnalyticsSection';
 import { RegisterRenewTable } from './RegisterRenewTable';
@@ -42,8 +43,11 @@ export const Dashboard: React.FC = () => {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {activeModule === 'overview' && (
-            <div className="space-y-8 animate-fadeIn">
-              {/* 1. Top Metrics: Total, Active, Pending with both Tricycle & Pedicab */}
+            <div className="space-y-6 animate-fadeIn">
+              {/* Dashboard Date Filter Control */}
+              <DashboardDateFilter />
+
+              {/* 1. Top Metrics: Total, Active, Expired with both Tricycle & Pedicab */}
               <DashboardMetrics />
 
               {/* 2. Middle: Reports & Analytics (Bar Chart & Pie Chart for both Tricycle & Pedicab) */}

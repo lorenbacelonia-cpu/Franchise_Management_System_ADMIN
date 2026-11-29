@@ -1,14 +1,25 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useFranchise } from '../context/FranchiseContext';
+import { isDateMatchingFilter, getFilterDisplayLabel } from '../utils/dateFilter';
 
 export const DashboardMetrics: React.FC = () => {
   const {
     franchises,
-    setActiveModule
+    setActiveModule,
+    dateFilter
   } = useFranchise();
 
-  // 1. Unified Tricycle & Pedicab records
-  const categoryFranchises = franchises;
+  const isFiltered = dateFilter.preset !== 'all';
+  const filterLabel = isFiltered ? getFilterDisplayLabel(dateFilter) : 'Official Registry';
+
+  // 1. Unified Tricycle & Pedicab records (filtered by date if active)
+  const categoryFranchises = useMemo(() => {
+    if (!isFiltered) return franchises;
+    return franchises.filter(f => {
+      const targetDate = f.registrationDate || f.paymentDate || (f as any).createdAt;
+      return isDateMatchingFilter(targetDate, dateFilter);
+    });
+  }, [franchises, dateFilter, isFiltered]);
 
   // 2. Metric 1: TOTAL FRANCHISES (Combined, Tricycle, Pedicab)
   const totalCount = categoryFranchises.length;
@@ -41,8 +52,8 @@ export const DashboardMetrics: React.FC = () => {
               <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider text-[11px]">
                 Total Franchises
               </h3>
-              <span className="text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                Official Registry
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${isFiltered ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'text-slate-400 bg-slate-100 border-slate-200'}`}>
+                {filterLabel}
               </span>
             </div>
 
@@ -52,7 +63,7 @@ export const DashboardMetrics: React.FC = () => {
                 {totalCount}
               </span>
               <span className="text-xs font-semibold text-slate-500">
-                total registered units
+                {isFiltered ? 'units in selected timeframe' : 'total registered units'}
               </span>
             </div>
 

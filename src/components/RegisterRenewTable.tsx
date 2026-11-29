@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { FranchiseRecord } from '../types';
 import { isRecordExpired } from '../utils/fareUtils';
+import { isDateMatchingFilter } from '../utils/dateFilter';
 
 export const RegisterRenewTable: React.FC = () => {
   const {
@@ -17,6 +18,7 @@ export const RegisterRenewTable: React.FC = () => {
     searchQuery: globalSearchQuery,
     setSelectedFranchiseId,
     setActiveModule,
+    dateFilter,
   } = useFranchise();
 
   const [localSearch, setLocalSearch] = useState('');
@@ -38,6 +40,12 @@ export const RegisterRenewTable: React.FC = () => {
   // Filtered dataset
   const filteredRecords = useMemo(() => {
     return franchises.filter(f => {
+      // Date filter
+      if (dateFilter.preset !== 'all') {
+        const targetDate = f.registrationDate || f.paymentDate || (f as any).createdAt;
+        if (!isDateMatchingFilter(targetDate, dateFilter)) return false;
+      }
+
       // Category filter
       if (categoryFilter !== 'all' && f.vehicleCategory !== categoryFilter) return false;
 
@@ -76,12 +84,16 @@ export const RegisterRenewTable: React.FC = () => {
 
       return true;
     });
-  }, [franchises, categoryFilter, transactionFilter, statusFilter, query]);
+  }, [franchises, categoryFilter, transactionFilter, statusFilter, query, dateFilter]);
 
   // Overall counts for both Tricycle and Pedicab
   const stats = useMemo(() => {
-    const tricycles = franchises.filter(f => f.vehicleCategory === 'Tricycle');
-    const pedicabs = franchises.filter(f => f.vehicleCategory === 'Pedicab');
+    const baseList = dateFilter.preset === 'all'
+      ? franchises
+      : franchises.filter(f => isDateMatchingFilter(f.registrationDate || f.paymentDate || (f as any).createdAt, dateFilter));
+
+    const tricycles = baseList.filter(f => f.vehicleCategory === 'Tricycle');
+    const pedicabs = baseList.filter(f => f.vehicleCategory === 'Pedicab');
 
     const tricycleRegistered = tricycles.filter(f => !isRecordRenewed(f)).length;
     const tricycleRenewed = tricycles.filter(f => isRecordRenewed(f)).length;
@@ -96,11 +108,11 @@ export const RegisterRenewTable: React.FC = () => {
       pedicabTotal: pedicabs.length,
       pedicabRegistered,
       pedicabRenewed,
-      combinedTotal: franchises.length,
+      combinedTotal: baseList.length,
       combinedRegistered: tricycleRegistered + pedicabRegistered,
       combinedRenewed: tricycleRenewed + pedicabRenewed,
     };
-  }, [franchises]);
+  }, [franchises, dateFilter]);
 
   const handleRowClick = (record: FranchiseRecord) => {
     setSelectedFranchiseId(record.id);
