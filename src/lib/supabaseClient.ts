@@ -1925,10 +1925,9 @@ export async function saveEnforcerAccountInSupabase(enforcer: {
 
     const payload: any = {
       username: cleanBadge,
-      badge_number: cleanBadge,
-      assigned_area: enforcer.assignedArea || 'Tabaco City',
       fullname: storedFullname,
-      password: enforcer.password || 'enforcer123'
+      password: enforcer.password || 'enforcer123',
+      email_verified: true
     };
     if (enforcer.email && enforcer.email.trim()) {
       payload.email = enforcer.email.trim().toLowerCase();
