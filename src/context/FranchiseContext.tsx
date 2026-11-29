@@ -24,6 +24,7 @@ import type { DateFilterState } from '../utils/dateFilter';
 import {
   fetchFranchiseRecordsFromSupabase,
   saveFranchiseRecordInSupabase,
+  uploadDriverPhotoToSupabaseStorage,
   savePermanentQRCodeInSupabase,
   updateFranchiseQrInSupabase,
   saveFranchiseRenewalInSupabase,
@@ -1221,14 +1222,31 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       documentsVerified: true,
       hasPermanentQr: false,
     };
+    // Upload driver photo to Supabase Storage first so we get a short public HTTPS URL for DB & QR code
+    const targetPlate = newRecord.cityPlateNumber || newRecord.mtopNumber;
+    if (newRecord.driverPhoto && newRecord.driverPhoto.startsWith('data:image/') && targetPlate) {
+      try {
+        const publicPhotoUrl = await uploadDriverPhotoToSupabaseStorage(newRecord.driverPhoto, targetPlate);
+        if (publicPhotoUrl) {
+          newRecord.driverPhoto = publicPhotoUrl;
+        }
+      } catch (uploadErr) {
+        console.warn('Driver photo Storage upload notice:', uploadErr);
+      }
+    }
     newRecord.qrCodeData = buildPermanentQrPayload(newRecord);
 
     // Save to Supabase (and obtain true UUID if returned)
     try {
       const saved = await saveFranchiseRecordInSupabase(newRecord, data.vehicleCategory);
-      if (Array.isArray(saved) && saved.length > 0 && saved[0]?.id) {
-        id = saved[0].id;
-        newRecord.id = id;
+      if (Array.isArray(saved) && saved.length > 0) {
+        if (saved[0]?.id) {
+          id = saved[0].id;
+          newRecord.id = id;
+        }
+        if (saved[0]?.driver_photo) {
+          newRecord.driverPhoto = saved[0].driver_photo;
+        }
         newRecord.qrCodeData = buildPermanentQrPayload(newRecord);
       }
       // Also store permanent QR code with driver photo in Supabase
@@ -1584,11 +1602,26 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const newOperatorAddress = driverData.operatorAddress ?? driverData.residentialAddress ?? driverData.ownerAddress ?? driverData.address ?? target?.operatorAddress;
     const newDriverAddress = driverData.driverAddress ?? target?.driverAddress;
 
+    const plateForPhoto = driverData.cityPlateNumber || target?.cityPlateNumber || mtopNumber;
+    let resolvedPhoto = driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto;
+    if (resolvedPhoto && resolvedPhoto.startsWith('data:image/') && plateForPhoto) {
+      try {
+        const uploadedUrl = await uploadDriverPhotoToSupabaseStorage(resolvedPhoto, plateForPhoto);
+        if (uploadedUrl) {
+          resolvedPhoto = uploadedUrl;
+          driverData.driverPhoto = uploadedUrl;
+        }
+      } catch (uploadErr) {
+        console.warn('Driver photo Storage upload on edit notice:', uploadErr);
+      }
+    }
+
     const updatedQrPayload = target
       ? buildPermanentQrPayload({
         ...target,
         operatorName: newOperatorName,
         driverName: newDriverName,
+        driverPhoto: resolvedPhoto,
         fareMatrix: driverData.fareMatrix ?? target.fareMatrix,
         vehicleCategory: cat,
         routeParada: driverData.routeParada ?? target.routeParada,
@@ -1599,13 +1632,13 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     await saveDriverRegistryUpdateInSupabase({
       mtop_number: mtopNumber,
-      city_plate_number: driverData.cityPlateNumber || target?.cityPlateNumber || mtopNumber,
+      city_plate_number: plateForPhoto,
       operator_name: newOperatorName,
       operator_contact: newOperatorContact,
       operator_address: newOperatorAddress,
       driver_name: newDriverName,
       driver_address: newDriverAddress,
-      driver_photo: driverData.driverPhoto !== undefined ? driverData.driverPhoto : target?.driverPhoto,
+      driver_photo: resolvedPhoto,
       fare_matrix: driverData.fareMatrix ?? target?.fareMatrix,
       license_no: driverData.licenseNo,
       contact_number: newOperatorContact,

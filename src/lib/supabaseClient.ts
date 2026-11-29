@@ -324,17 +324,105 @@ export async function fetchFranchiseRecordsFromSupabase(category: VehicleCategor
   }
 }
 
+/**
+ * Upload a driver photo (File, Blob, or Base64 data URL) directly to Supabase Storage
+ * bucket `driver_photos` and return its permanent public HTTPS URL.
+ */
+export async function uploadDriverPhotoToSupabaseStorage(
+  photoInput: string | File | Blob,
+  plateNumber: string
+): Promise<string> {
+  if (!photoInput) return '';
+
+  // Already a public HTTP/HTTPS URL -> keep as-is
+  if (typeof photoInput === 'string' && /^https?:\/\//i.test(photoInput.trim())) {
+    return photoInput.trim();
+  }
+
+  try {
+    let blob: Blob;
+    let contentType = 'image/jpeg';
+    let ext = 'jpg';
+
+    if (typeof photoInput === 'string') {
+      const trimmed = photoInput.trim();
+      const match = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!match) {
+        return trimmed;
+      }
+      contentType = match[1].toLowerCase();
+      if (contentType.includes('png')) ext = 'png';
+      else if (contentType.includes('webp')) ext = 'webp';
+      else ext = 'jpg';
+
+      const binaryStr = atob(match[2]);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      blob = new Blob([bytes], { type: contentType });
+    } else {
+      blob = photoInput;
+      contentType = photoInput.type || 'image/jpeg';
+      if (contentType.includes('png')) ext = 'png';
+      else if (contentType.includes('webp')) ext = 'webp';
+      else ext = 'jpg';
+    }
+
+    const safePlate = (plateNumber || 'unit')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .toLowerCase();
+    const fileName = `driver_${safePlate}.${ext}`;
+    const uploadUrl = `${SUPABASE_URL}/storage/v1/object/driver_photos/${encodeURIComponent(fileName)}`;
+
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': contentType,
+        'x-upsert': 'true'
+      },
+      body: blob
+    });
+
+    if (res.ok) {
+      return `${SUPABASE_URL}/storage/v1/object/public/driver_photos/${encodeURIComponent(fileName)}?t=${Date.now()}`;
+    }
+
+    const errText = await res.text().catch(() => '');
+    console.warn(`[Supabase Storage] Upload to driver_photos failed (${res.status}):`, errText);
+  } catch (err) {
+    console.warn('[Supabase Storage] Driver photo upload error:', err);
+  }
+
+  return typeof photoInput === 'string' ? photoInput : '';
+}
+
 /** 2. Save master franchise record (Used for Register Franchise) */
 export async function saveFranchiseRecordInSupabase(record: FranchiseRecord, category?: VehicleCategory) {
   const cat = category || record.vehicleCategory || (record.cityPlateNumber?.startsWith('P-') ? 'Pedicab' : 'Tricycle');
   const { records, qrCodes } = getTableNames(cat);
-  const payload = mapFranchiseRecordToDB(record);
-  const res = await postToTable(records, payload, 'city_plate_number');
-
   const plate = record.cityPlateNumber || record.mtopNumber;
 
+  // Upload driver photo to Supabase Storage bucket `driver_photos` first so we store a fast public URL
+  let resolvedPhotoUrl = record.driverPhoto || '';
+  if (resolvedPhotoUrl && plate && resolvedPhotoUrl.startsWith('data:image/')) {
+    resolvedPhotoUrl = await uploadDriverPhotoToSupabaseStorage(resolvedPhotoUrl, plate);
+  }
+
+  const recordToSave: FranchiseRecord = {
+    ...record,
+    driverPhoto: resolvedPhotoUrl || undefined
+  };
+
+  const payload = mapFranchiseRecordToDB(recordToSave);
+  const res = await postToTable(records, payload, 'city_plate_number');
+
   // Also sync to dedicated driver_photos table if present
-  if (record.driverPhoto && plate) {
+  if (resolvedPhotoUrl && plate) {
     try {
       // First delete any previous photo for this plate to avoid constraints/duplicates
       await fetch(`${SUPABASE_URL}/rest/v1/driver_photos?city_plate_number=eq.${encodeURIComponent(plate)}`, {
@@ -352,7 +440,7 @@ export async function saveFranchiseRecordInSupabase(record: FranchiseRecord, cat
           mtop_number: plate,
           driver_name: record.driverName,
           vehicle_category: cat,
-          driver_photo: record.driverPhoto,
+          driver_photo: resolvedPhotoUrl,
           updated_at: new Date().toISOString()
         })
       });
@@ -366,11 +454,16 @@ export async function saveFranchiseRecordInSupabase(record: FranchiseRecord, cat
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify({
-          driver_photo: record.driverPhoto,
+          driver_photo: resolvedPhotoUrl,
           driver_name: record.driverName
         })
       });
     } catch { }
+  }
+
+  // Attach resolved public URL on returned row(s) so callers can update local state & QR payload
+  if (Array.isArray(res) && res.length > 0 && resolvedPhotoUrl) {
+    res[0].driver_photo = resolvedPhotoUrl;
   }
 
   return res;
@@ -1119,23 +1212,29 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   if (data.license_no !== undefined) updateBody.driver_license_no = data.license_no;
   if (data.availability !== undefined && !isSuspended) updateBody.availability = data.availability;
 
-  if (data.fare_matrix !== undefined || data.driver_photo !== undefined) {
+  // Upload driver photo to Supabase Storage bucket `driver_photos` if it is a base64 data URL
+  let resolvedDriverPhoto = data.driver_photo;
+  if (resolvedDriverPhoto && resolvedDriverPhoto.startsWith('data:image/')) {
+    resolvedDriverPhoto = await uploadDriverPhotoToSupabaseStorage(resolvedDriverPhoto, plate);
+  }
+
+  if (data.fare_matrix !== undefined || resolvedDriverPhoto !== undefined) {
     let matrixToSave = data.fare_matrix ? [...data.fare_matrix] : getDefaultFareMatrix(cat);
     // remove any previous photo item first
     matrixToSave = matrixToSave.filter(item => item && item.id !== '__driver_photo__' && (item as any).destination !== 'DRIVER_PHOTO');
-    if (data.driver_photo) {
+    if (resolvedDriverPhoto) {
       matrixToSave.push({
         id: '__driver_photo__',
         destination: 'DRIVER_PHOTO',
         regularFare: '0.00',
         studentFare: '0.00',
         seniorPwdFare: '0.00',
-        photo: data.driver_photo
+        photo: resolvedDriverPhoto
       } as any);
     }
     updateBody.fare_matrix = matrixToSave;
-    if (data.driver_photo) {
-      updateBody.driver_photo = data.driver_photo;
+    if (resolvedDriverPhoto) {
+      updateBody.driver_photo = resolvedDriverPhoto;
     }
   }
 
@@ -1191,8 +1290,8 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
         qr_code_image_url: qrImageUrl,
         generated_at: new Date().toISOString()
       };
-      if (data.driver_photo) {
-        qrPayloadBody.driver_photo = data.driver_photo;
+      if (resolvedDriverPhoto) {
+        qrPayloadBody.driver_photo = resolvedDriverPhoto;
       }
       const qrOrQuery = `or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`;
       await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?${qrOrQuery}`, {
@@ -1203,8 +1302,12 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
     }
 
     // 5. Also sync to dedicated driver_photos table if present
-    if (data.driver_photo) {
+    if (resolvedDriverPhoto) {
       try {
+        await fetch(`${SUPABASE_URL}/rest/v1/driver_photos?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+          method: 'DELETE',
+          headers: getHeaders()
+        });
         await fetch(`${SUPABASE_URL}/rest/v1/driver_photos`, {
           method: 'POST',
           headers: {
@@ -1216,7 +1319,7 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
             mtop_number: data.mtop_number || plate,
             driver_name: data.driver_name,
             vehicle_category: cat,
-            driver_photo: data.driver_photo,
+            driver_photo: resolvedDriverPhoto,
             updated_at: new Date().toISOString()
           })
         });
@@ -1225,6 +1328,7 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   } catch (e) {
     console.warn('Could not update operator/driver in master franchise records:', e);
   }
+  return resolvedDriverPhoto;
 }
 
 /** 9. Mark status Deactivated directly on the master franchise record */
