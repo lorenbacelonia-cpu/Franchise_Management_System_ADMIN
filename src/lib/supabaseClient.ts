@@ -5,7 +5,9 @@ import { normalizeAdminRole } from '../utils/roles';
 // Supabase configuration from environment variables
 const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || 'https://ccbbbskddldpfhelqgqw.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_R0QNBRgddJXgOuygtCwCVg_n7f-4TqV';
-const SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || (import.meta as any).env?.VITE_SUPABASE_PUBLISHABLE_KEY || DEFAULT_SUPABASE_KEY;
+const rawEnvKey = (import.meta as any).env?.VITE_SUPABASE_PUBLISHABLE_KEY || (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+// Never send an sb_secret_* key from a browser (Supabase blocks it with 401)
+const SUPABASE_ANON_KEY = (rawEnvKey && !String(rawEnvKey).startsWith('sb_secret_')) ? rawEnvKey : DEFAULT_SUPABASE_KEY;
 
 const getHeaders = () => ({
   'Content-Type': 'application/json',
@@ -803,12 +805,13 @@ export async function saveViolationInSupabase(violation: ViolationRecord, catego
 /** 7. Fetch violations across active violation tables */
 export async function fetchViolationsFromSupabase(category?: VehicleCategory): Promise<ViolationRecord[]> {
   const targetTables = category === 'Pedicab'
-    ? ['violations_pedicab_admin']
+    ? ['violations_pedicab_admin', 'enforcer_violations', 'violations']
     : category === 'Tricycle'
-      ? ['violations_tricycle_admin']
-      : ['violations_tricycle_admin', 'violations_pedicab_admin'];
+      ? ['violations_tricycle_admin', 'enforcer_violations', 'violations']
+      : ['violations_tricycle_admin', 'violations_pedicab_admin', 'enforcer_violations', 'violations'];
   const allViolations: ViolationRecord[] = [];
   const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
 
   for (const table of targetTables) {
     try {
@@ -822,13 +825,23 @@ export async function fetchViolationsFromSupabase(category?: VehicleCategory): P
         const data = await response.json();
         if (Array.isArray(data)) {
           data.forEach((v: any) => {
-            if (v.id && !seenIds.has(v.id)) {
+            const tblCategory = table.includes('tri')
+              ? 'Tricycle'
+              : table.includes('ped')
+                ? 'Pedicab'
+                : (v.vehicle_category || (v.city_plate_number && v.city_plate_number.startsWith('P-') ? 'Pedicab' : 'Tricycle'));
+
+            // Filter shared tables when a specific category is requested
+            if (category && tblCategory !== category) return;
+
+            const plate = v.city_plate_number || v.mtop_number || '';
+            const vType = v.violation_type || v.issue_type || 'Reported Infraction';
+            const vDate = v.incident_date || v.date_submitted || (v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0]);
+            const dedupeKey = `${plate.toLowerCase()}|${vType.toLowerCase()}|${vDate}`;
+
+            if (v.id && !seenIds.has(v.id) && !seenKeys.has(dedupeKey)) {
               seenIds.add(v.id);
-              const tblCategory = table.includes('tri')
-                ? 'Tricycle'
-                : table.includes('ped')
-                  ? 'Pedicab'
-                  : (v.vehicle_category || (v.city_plate_number && v.city_plate_number.startsWith('P-') ? 'Pedicab' : 'Tricycle'));
+              seenKeys.add(dedupeKey);
 
               let rawImg = v.evidence_image || v.evidenceImage || v.evidence_url || v.photo_url || v.image_url || v.proof_image || v.attachment_url || v.photo || v.image || undefined;
               if (rawImg && typeof rawImg === 'string' && !rawImg.startsWith('http://') && !rawImg.startsWith('https://') && !rawImg.startsWith('data:') && !rawImg.startsWith('blob:')) {
@@ -1494,7 +1507,7 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
         mtopNumber: c.mtop_number || c.city_plate_number || '—',
         vehicleCategory: c.vehicle_category || (c.city_plate_number?.startsWith('P-') ? 'Pedicab' : 'Tricycle'),
         incidentDate: c.incident_date || (c.created_at ? c.created_at.split('T')[0] : new Date().toISOString().split('T')[0]),
-        issueType: c.issue_type || 'Report Overcharging',
+        issueType: c.complaint_type || c.issue_type || 'Report Overcharging',
         description: c.description || 'Passenger report submitted from mobile web',
         evidenceImage: evidenceImg,
         evidenceFilename: evidenceFile,
