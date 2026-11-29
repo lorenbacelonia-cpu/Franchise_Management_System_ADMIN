@@ -1480,8 +1480,20 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
     const data = await res.json();
     if (!Array.isArray(data)) return [];
     return data.map((c: any) => {
-      const evidenceImg = c.evidence_image || c.evidence_url || c.attachment_url || undefined;
-      const evidenceFile = c.evidence_filename || c.attachment_name || undefined;
+      let evidenceImg = c.evidence_url || c.evidence_image || c.attachment_url || c.photo_url || c.image_url || undefined;
+      if (evidenceImg && typeof evidenceImg === 'string') {
+        const trimmed = evidenceImg.trim();
+        if (!trimmed || trimmed === 'null' || trimmed === 'undefined') {
+          evidenceImg = undefined;
+        } else if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://') && !trimmed.startsWith('data:') && !trimmed.startsWith('blob:')) {
+          evidenceImg = trimmed.startsWith('/storage/')
+            ? `${SUPABASE_URL}${trimmed}`
+            : `${SUPABASE_URL}/storage/v1/object/public/complaint_evidence/${trimmed}`;
+        } else {
+          evidenceImg = trimmed;
+        }
+      }
+      const evidenceFile = c.evidence_filename || c.attachment_name || (evidenceImg ? 'Passenger Evidence Photo' : undefined);
 
       const descriptionMsg: ComplaintChatMessage = {
         id: `msg-desc-${c.id}`,

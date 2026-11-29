@@ -200,6 +200,47 @@ const ComplaintChatPanel: React.FC<{
           </div>
         </div>
 
+        {/* Dedicated Passenger Evidence Image Preview (always visible when attached) */}
+        {complaint.evidenceImage && (
+          <div className="px-4 py-3 bg-sky-50/70 border-b border-sky-100 shrink-0">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-1.5 text-[11px] font-bold text-sky-900">
+                <ImageIcon className="h-3.5 w-3.5 text-sky-600" />
+                <span>Attached Evidence Photo</span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage({ url: complaint.evidenceImage!, title: complaint.evidenceFilename || 'Passenger Evidence Photo' })}
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 text-[10px] font-bold text-sky-700 bg-white border border-sky-200 rounded-md hover:bg-sky-100 transition-colors cursor-pointer"
+                >
+                  <ZoomIn className="h-3 w-3" />
+                  <span>Enlarge</span>
+                </button>
+                <a
+                  href={complaint.evidenceImage}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 text-[10px] font-bold text-slate-600 bg-white border border-slate-200 rounded-md hover:bg-slate-100 transition-colors"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  <span>Open</span>
+                </a>
+              </div>
+            </div>
+            <div
+              onClick={() => setLightboxImage({ url: complaint.evidenceImage!, title: complaint.evidenceFilename || 'Passenger Evidence Photo' })}
+              className="group relative rounded-xl overflow-hidden border border-sky-200 bg-slate-900 cursor-pointer shadow-xs hover:shadow-md transition-all"
+            >
+              <img
+                src={complaint.evidenceImage}
+                alt={complaint.evidenceFilename || 'Passenger Evidence Photo'}
+                className="w-full max-h-48 object-contain bg-slate-950/90 group-hover:scale-[1.01] transition-transform duration-200"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Chat Thread */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50">
           {messages.length === 0 ? (
