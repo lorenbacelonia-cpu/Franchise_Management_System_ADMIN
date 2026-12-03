@@ -203,14 +203,31 @@ export const ViolationEntryModal: React.FC = () => {
     })
     .filter(v => statusFilter === 'All' || v.status === statusFilter);
 
+  const registeredPlates = useMemo(() => {
+    const set = new Set<string>();
+    (franchises || []).forEach(f => {
+      if (f.cityPlateNumber) set.add(f.cityPlateNumber.trim().toUpperCase());
+      if (f.mtopNumber) set.add(f.mtopNumber.trim().toUpperCase());
+      if (f.plateNumber) set.add(f.plateNumber.trim().toUpperCase());
+    });
+    return set;
+  }, [franchises]);
+
   const uniqueComplaints = useMemo(() => {
     const seen = new Set<string>();
     return (complaints || []).filter(c => {
       if (!c || !c.id || seen.has(c.id)) return false;
+      if (registeredPlates.size > 0) {
+        const cPlate = (c.cityPlateNumber || '').trim().toUpperCase();
+        const cMtop = (c.mtopNumber || '').trim().toUpperCase();
+        if (!registeredPlates.has(cPlate) && !registeredPlates.has(cMtop)) {
+          return false;
+        }
+      }
       seen.add(c.id);
       return true;
     });
-  }, [complaints]);
+  }, [complaints, registeredPlates]);
 
   const filteredComplaints = uniqueComplaints
     .filter(c => {

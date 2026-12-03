@@ -1154,8 +1154,14 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Synchronize live database records with state (unified Tricycle + Pedicab records)
       // The Supabase database is the authoritative single source of truth — never re-push stale local state
+      const registeredUnitKeys = new Set<string>();
       if (Array.isArray(dbTricycles) && Array.isArray(dbPedicabs)) {
         const combinedDbRecords = [...dbTricycles, ...dbPedicabs];
+        combinedDbRecords.forEach(r => {
+          if (r.cityPlateNumber) registeredUnitKeys.add(r.cityPlateNumber.trim().toUpperCase());
+          if (r.mtopNumber) registeredUnitKeys.add(r.mtopNumber.trim().toUpperCase());
+          if (r.plateNumber) registeredUnitKeys.add(r.plateNumber.trim().toUpperCase());
+        });
         if (dbTricycles.length > 0) {
           syncExpiredFranchiseRecordsInSupabase(dbTricycles, 'Tricycle').catch(err => {
             console.warn('Auto-sync expired tricycle records notice:', err);
@@ -1169,11 +1175,20 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setFranchises(combinedDbRecords);
       }
 
-      // Strictly deduplicate violations by ID from database
+      const isRegisteredUnit = (plate?: string, mtop?: string, plateNo?: string) => {
+        if (registeredUnitKeys.size === 0) return true;
+        return (
+          (plate ? registeredUnitKeys.has(plate.trim().toUpperCase()) : false) ||
+          (mtop ? registeredUnitKeys.has(mtop.trim().toUpperCase()) : false) ||
+          (plateNo ? registeredUnitKeys.has(plateNo.trim().toUpperCase()) : false)
+        );
+      };
+
+      // Strictly deduplicate violations by ID from database and only receive if unit/driver is in system record
       const seenViolIds = new Set<string>();
       const combinedDbViolations: ViolationRecord[] = [];
       for (const v of [...(Array.isArray(dbViolTricycles) ? dbViolTricycles : []), ...(Array.isArray(dbViolPedicabs) ? dbViolPedicabs : [])]) {
-        if (v && v.id && !seenViolIds.has(v.id)) {
+        if (v && v.id && !seenViolIds.has(v.id) && isRegisteredUnit(v.cityPlateNumber, v.mtopNumber, v.plateNumber)) {
           seenViolIds.add(v.id);
           combinedDbViolations.push(v);
         }
@@ -1187,16 +1202,19 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const seenCompIds = new Set<string>();
         const uniqueComplaints = dbComplaints.filter(c => {
           if (!c || !c.id || seenCompIds.has(c.id)) return false;
+          if (!isRegisteredUnit(c.cityPlateNumber, c.mtopNumber)) return false;
           seenCompIds.add(c.id);
           return true;
         });
         setComplaints(uniqueComplaints);
       }
 
-      // Synchronize complaints
+      // Synchronize complaints (only for drivers/units in system record)
       if (dbComplaints && dbComplaints.length > 0) {
         setComplaints(prev => {
-          const incomingComplaints = dbComplaints;
+          const incomingComplaints = dbComplaints.filter(c =>
+            c && c.id && isRegisteredUnit(c.cityPlateNumber, c.mtopNumber)
+          );
           return incomingComplaints.map(incoming => {
             const existing = prev.find(p => p.id === incoming.id);
             if (existing) {
