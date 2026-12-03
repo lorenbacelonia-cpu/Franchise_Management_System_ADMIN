@@ -3,6 +3,10 @@ export type VehicleCategory = 'Tricycle' | 'Pedicab';
 
 export type FranchiseStatus = 'Active' | 'Pending Renewal' | 'Deactivated' | 'Under Review' | 'Expired' | 'Suspended';
 
+export type ViolationStatus = 'Pending' | 'Under Investigation' | 'Settled' | 'Dismissed';
+
+export type ComplaintStatus = 'Pending' | 'Under Investigation' | 'Resolved' | 'Dismissed';
+
 export interface FareMatrixItem {
   id?: string;
   destination: string;
@@ -130,7 +134,7 @@ export interface ViolationRecord {
   reportedBy?: string; // Citizen reporter username e.g. "andrie30311"
   dateSubmitted: string;
   remarks: string;
-  status: 'Pending' | 'Settled';
+  status: ViolationStatus;
   evidenceImage?: string;
   evidenceFilename?: string;
   vehicleCategory?: VehicleCategory;
@@ -183,7 +187,7 @@ export interface PassengerComplaint {
   description: string;
   evidenceImage?: string;
   evidenceFilename?: string;
-  status: 'Pending' | 'Resolved';
+  status: ComplaintStatus;
   adminRemarks?: string;
   adminResponse?: string;
   chatMessages?: ComplaintChatMessage[];

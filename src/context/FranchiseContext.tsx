@@ -6,7 +6,9 @@ import type {
   FranchiseRecord,
   PendingReview,
   ViolationRecord,
+  ViolationStatus,
   PassengerComplaint,
+  ComplaintStatus,
   ComplaintChatMessage,
   ActiveModule,
   AdminUser,
@@ -132,9 +134,9 @@ interface FranchiseContextType {
   deactivateFranchise: (id: string, reason?: string) => Promise<void>;
   updateFranchiseStatus: (plateOrMtop: string, status: FranchiseStatus, reason?: string) => Promise<boolean>;
   addViolation: (newViol: Omit<ViolationRecord, 'id' | 'dateSubmitted' | 'status'>) => Promise<void>;
-  updateViolationStatus: (id: string, status: 'Pending' | 'Settled', remarks?: string) => Promise<void>;
+  updateViolationStatus: (id: string, status: ViolationStatus, remarks?: string) => Promise<void>;
   deleteViolation: (id: string, customReason?: string) => Promise<void>;
-  updateComplaintStatus: (id: string, status: 'Pending' | 'Resolved', adminRemarks?: string) => Promise<void>;
+  updateComplaintStatus: (id: string, status: ComplaintStatus, adminRemarks?: string) => Promise<void>;
   deleteComplaint: (id: string, customReason?: string) => Promise<void>;
   addComplaintReply: (complaintId: string, message: string) => Promise<void>;
   updateDriver: (
@@ -222,8 +224,6 @@ const STORAGE_KEY_ENFORCERS = 'tabaco_trd_enforcers_v2';
 const STORAGE_KEY_ACTIVITY_LOGS = 'tabaco_trd_activity_logs_v1';
 
 const DEFAULT_ENFORCERS: EnforcerAccount[] = [];
-
-const LEGACY_MOCK_IDS = new Set(['fr-101', 'fr-102', 'fr-103', 'fr-201', 'fr-202']);
 
 export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory>('Tricycle');
@@ -348,25 +348,12 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch { }
   }, [CURRENT_DB_URL]);
 
-  // Franchise records with local persistence + cloud sync (empty by default, strictly submitted drivers)
+  // Franchise records strictly sourced from Supabase database (no stale localStorage seeding)
   const [franchises, setFranchises] = useState<FranchiseRecord[]>(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY_FRANCHISES);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          const realOnly = parsed.filter(f => !LEGACY_MOCK_IDS.has(f.id)).map(f => {
-            const resolvedStatus = resolveFranchiseStatus(f.status, f.expirationDate);
-            const updated = { ...f, status: resolvedStatus };
-            return { ...updated, qrCodeData: buildPermanentQrPayload(updated) };
-          });
-          return realOnly;
-        }
-      }
-    } catch (e) {
-      console.warn('Error reading franchises from localStorage:', e);
-    }
-    return []; // Clean slate strictly from database
+      localStorage.removeItem(STORAGE_KEY_FRANCHISES);
+    } catch { }
+    return [];
   });
 
   const [pendingReviews, setPendingReviews] = useState<PendingReview[]>([]);
@@ -1166,7 +1153,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       // Synchronize live database records with state (unified Tricycle + Pedicab records)
-      // The database is the authoritative single source of truth
+      // The Supabase database is the authoritative single source of truth — never re-push stale local state
       if (Array.isArray(dbTricycles) && Array.isArray(dbPedicabs)) {
         const combinedDbRecords = [...dbTricycles, ...dbPedicabs];
         if (dbTricycles.length > 0) {
@@ -1179,40 +1166,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             console.warn('Auto-sync expired pedicab records notice:', err);
           });
         }
-        setFranchises(prev => {
-          // Detect any locally registered records not yet persisted in Supabase
-          const missingInDb = (prev || []).filter(localItem => {
-            const localPlate = (localItem.cityPlateNumber || localItem.mtopNumber || '').toLowerCase().trim();
-            return localPlate && !combinedDbRecords.some(
-              dbItem => (dbItem.cityPlateNumber || dbItem.mtopNumber || '').toLowerCase().trim() === localPlate
-            );
-          });
-
-          // Automatically push unsaved local records (and their driver photos) to Supabase
-          if (missingInDb.length > 0) {
-            missingInDb.forEach(unsaved => {
-              saveFranchiseRecordInSupabase(unsaved, unsaved.vehicleCategory)
-                .then(() => {
-                  console.log(`[Supabase Auto-Sync] Synced local record ${unsaved.cityPlateNumber} to database.`);
-                })
-                .catch(err => {
-                  console.warn(`[Supabase Auto-Sync] Failed to sync ${unsaved.cityPlateNumber}:`, err);
-                });
-            });
-          }
-
-          if (combinedDbRecords.length > 0) {
-            const merged = [...combinedDbRecords, ...missingInDb];
-            try {
-              localStorage.setItem(STORAGE_KEY_FRANCHISES, JSON.stringify(merged));
-            } catch { }
-            return merged;
-          }
-          if (prev && prev.length > 0) {
-            return prev;
-          }
-          return [];
-        });
+        setFranchises(combinedDbRecords);
       }
 
       // Strictly deduplicate violations by ID from database
@@ -1248,10 +1202,12 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (existing) {
               const existingIds = new Set((existing.chatMessages || []).map(m => m.id));
               const newMsgs = (incoming.chatMessages || []).filter(m => !existingIds.has(m.id));
-              // Ensure an active Resolved admin decision is NEVER overwritten with stale Pending/Under Investigation
-              const resolvedStatus = (((incoming.status as any) === 'Under Investigation' || incoming.status === 'Pending') && existing.status === 'Resolved')
-                ? existing.status
-                : ((incoming.status as any) === 'Under Investigation' || (incoming.status as any) === 'Escalated' ? 'Resolved' : (incoming.status || existing.status));
+              // Preserve active admin terminal decisions ('Resolved' / 'Dismissed') from stale 'Pending' syncs, while accurately keeping 'Under Investigation'
+              const isExistingClosed = existing.status === 'Resolved' || existing.status === 'Dismissed';
+              const resolvedStatus: ComplaintStatus =
+                incoming.status === 'Pending' && isExistingClosed
+                  ? existing.status
+                  : ((incoming.status as any) === 'Escalated' ? 'Resolved' : (incoming.status || existing.status));
 
               return {
                 ...incoming,
@@ -1638,7 +1594,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
-  const updateViolationStatus = async (id: string, status: 'Pending' | 'Settled', remarks?: string) => {
+  const updateViolationStatus = async (id: string, status: ViolationStatus, remarks?: string) => {
     const targetViol = violations.find(v => v.id === id);
     if (targetViol) {
       const targetFranchise = franchises.find(f => f.mtopNumber === targetViol.cityPlateNumber || f.id === targetViol.franchiseId);
@@ -2134,7 +2090,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateComplaintStatus = async (
     id: string,
-    status: 'Pending' | 'Resolved',
+    status: ComplaintStatus,
     adminRemarks?: string
   ) => {
     const target = complaints.find(c => c.id === id);
@@ -2198,6 +2154,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const addComplaintReply = async (complaintId: string, message: string) => {
     const target = complaints.find(c => c.id === complaintId);
+    const shouldPromoteToInvestigation = target?.status === 'Pending';
     const newMsg: ComplaintChatMessage = {
       id: `msg-admin-${Date.now()}`,
       sender: 'admin',
@@ -2207,7 +2164,12 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
     setComplaints(prev => prev.map(c =>
       c.id === complaintId
-        ? { ...c, chatMessages: [...(c.chatMessages || []), newMsg] }
+        ? {
+          ...c,
+          status: shouldPromoteToInvestigation ? 'Under Investigation' : c.status,
+          adminRemarks: message,
+          chatMessages: [...(c.chatMessages || []), newMsg]
+        }
         : c
     ));
 
@@ -2215,6 +2177,15 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       complainantName: target?.complainantName,
       cityPlateNumber: target?.cityPlateNumber
     });
+
+    if (shouldPromoteToInvestigation) {
+      await updatePassengerComplaintStatusInSupabase(complaintId, 'Under Investigation', {
+        complainantName: target?.complainantName,
+        cityPlateNumber: target?.cityPlateNumber,
+        issueType: target?.issueType,
+        adminRemarks: message
+      });
+    }
   };
 
   // Compute live Notification Badges per module across all unified records (Tricycle & Pedicab):
@@ -2227,8 +2198,11 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     f => f.status === 'Expired' || f.status === 'Pending Renewal' || isRecordExpired(f.expirationDate)
   ).length;
 
-  const unresolvedViolationsCount = violations.filter(v => v.status !== 'Settled').length;
-  const unresolvedComplaintsCount = complaints.filter(c => c.status !== 'Resolved').length;
+  const unresolvedViolationsCount = violations.filter(v => v.status !== 'Settled' && v.status !== 'Dismissed').length;
+  const unresolvedComplaintsCount = complaints.filter(c => c.status !== 'Resolved' && c.status !== 'Dismissed').length;
+  const investigatingCount =
+    violations.filter(v => v.status === 'Under Investigation').length +
+    complaints.filter(c => c.status === 'Under Investigation').length;
   const totalUnfinishedViolationsAndReports = unresolvedViolationsCount + unresolvedComplaintsCount;
 
   const pendingReviewsCount = pendingReviews.filter(
@@ -2282,7 +2256,7 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             module: 'violation_entry' as ActiveModule,
             moduleTitle: 'Violations & Reports',
             count: totalUnfinishedViolationsAndReports,
-            description: `${unresolvedViolationsCount} unsettled violation${unresolvedViolationsCount !== 1 ? 's' : ''} & ${unresolvedComplaintsCount} unresolved report${unresolvedComplaintsCount !== 1 ? 's' : ''} (stays until completed)`,
+            description: `${unresolvedViolationsCount} open violation${unresolvedViolationsCount !== 1 ? 's' : ''} & ${unresolvedComplaintsCount} open report${unresolvedComplaintsCount !== 1 ? 's' : ''}${investigatingCount > 0 ? ` (${investigatingCount} under investigation)` : ''} — stays until concluded`,
             isPersistent: true,
             badgeStyle: 'bg-rose-600 text-white',
           },

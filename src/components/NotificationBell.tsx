@@ -200,13 +200,14 @@ export const NotificationBell: React.FC = () => {
       });
     });
 
-    // 2. Passenger Complaints / Reports under investigation
+    // 2. Passenger Complaints / Reports (Pending or Under Investigation)
     complaints.forEach(c => {
-      if (c.status !== 'Resolved') {
+      if (c.status !== 'Resolved' && c.status !== 'Dismissed') {
+        const statusTag = c.status === 'Under Investigation' ? '[Under Investigation] ' : '';
         list.push({
           id: `comp-${c.id}`,
           type: 'complaint',
-          title: `Report: ${c.issueType}`,
+          title: `${statusTag}Report: ${c.issueType}`,
           description: `Plate: ${c.cityPlateNumber || c.mtopNumber || 'N/A'} — ${c.description ? c.description.slice(0, 60) + '...' : 'Awaiting admin response'}`,
           assignedModule: 'violation_entry',
           assignedModuleName: 'Violation and Reports',
@@ -214,19 +215,20 @@ export const NotificationBell: React.FC = () => {
           vehicleCategory: c.vehicleCategory || 'Tricycle',
           plateOrMtop: c.cityPlateNumber || c.mtopNumber,
           date: c.incidentDate || 'Recent',
-          severity: 'medium',
+          severity: c.status === 'Under Investigation' ? 'info' : 'medium',
           targetData: c,
         });
       }
     });
 
-    // 3. Violations unsettled
+    // 3. Violations open (Pending or Under Investigation)
     violations.forEach(v => {
-      if (v.status !== 'Settled') {
+      if (v.status !== 'Settled' && v.status !== 'Dismissed') {
+        const statusTag = v.status === 'Under Investigation' ? '[Under Investigation] ' : '';
         list.push({
           id: `viol-${v.id}`,
           type: 'violation',
-          title: `Citation: ${v.violationType}`,
+          title: `${statusTag}Citation: ${v.violationType}`,
           description: `Plate ${v.cityPlateNumber || v.mtopNumber} — Driver: ${v.driverName} (Fine: ₱${Number(v.fineAmount || 0).toLocaleString()})`,
           assignedModule: 'violation_entry',
           assignedModuleName: 'Violation and Reports',
@@ -234,15 +236,16 @@ export const NotificationBell: React.FC = () => {
           vehicleCategory: (v as any).vehicleCategory || 'Tricycle',
           plateOrMtop: v.cityPlateNumber || v.mtopNumber,
           date: v.dateSubmitted || 'Recent',
-          severity: 'medium',
+          severity: v.status === 'Under Investigation' ? 'info' : 'medium',
           targetData: v,
         });
       }
     });
 
-    // 4. Excessive Violations / Multiple Offender Warning for Admin
+    // 4. Excessive Violations / Multiple Offender Warning for Admin (exclude Dismissed cases)
     const offenderCounts = new Map<string, { plate: string; driver: string; count: number; category?: any }>();
     violations.forEach(v => {
+      if (v.status === 'Dismissed') return;
       const key = (v.cityPlateNumber || v.mtopNumber || '').trim().toUpperCase();
       if (!key) return;
       const existing = offenderCounts.get(key) || { plate: key, driver: v.driverName || 'Driver', count: 0, category: (v as any).vehicleCategory };
@@ -253,6 +256,7 @@ export const NotificationBell: React.FC = () => {
       offenderCounts.set(key, existing);
     });
     complaints.forEach(c => {
+      if (c.status === 'Dismissed') return;
       const key = (c.cityPlateNumber || c.mtopNumber || '').trim().toUpperCase();
       if (!key) return;
       const existing = offenderCounts.get(key) || { plate: key, driver: 'Driver', count: 0, category: c.vehicleCategory };

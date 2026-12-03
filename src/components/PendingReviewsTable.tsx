@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useFranchise } from '../context/FranchiseContext';
-import type { PassengerComplaint, VehicleCategory, PendingReview, DeletionLog, ViolationRecord } from '../types';
+import type { PassengerComplaint, ComplaintStatus, VehicleCategory, PendingReview, DeletionLog, ViolationRecord, ViolationStatus } from '../types';
 import { maskName } from '../utils/formatters';
 import {
   MessageSquare,
@@ -32,7 +32,7 @@ const ComplaintChatPanel: React.FC<{
   complaint: PassengerComplaint;
   onClose: () => void;
   onDeleteRequest: (complaint: PassengerComplaint) => void;
-  onStatusUpdate?: (status: 'Pending' | 'Resolved') => void;
+  onStatusUpdate?: (status: ComplaintStatus) => void;
 }> = ({ complaint, onClose, onDeleteRequest, onStatusUpdate }) => {
   const { updateComplaintStatus } = useFranchise();
   const [syncFeedback, setSyncFeedback] = useState<{ type: 'loading' | 'success'; message: string } | null>(null);
@@ -44,7 +44,7 @@ const ComplaintChatPanel: React.FC<{
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [complaint.chatMessages]);
 
-  const handleStatusChange = async (s: 'Pending' | 'Resolved') => {
+  const handleStatusChange = async (s: ComplaintStatus) => {
     if (isUpdatingStatus) return;
     setIsUpdatingStatus(s);
     setSyncFeedback({
@@ -83,7 +83,9 @@ const ComplaintChatPanel: React.FC<{
 
   const statusColors: Record<string, string> = {
     'Pending': 'bg-amber-100 text-amber-800 border-amber-300',
+    'Under Investigation': 'bg-indigo-100 text-indigo-800 border-indigo-300',
     'Resolved': 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    'Dismissed': 'bg-slate-100 text-slate-600 border-slate-300',
   };
 
   const messages = complaint.chatMessages || [];
@@ -164,7 +166,7 @@ const ComplaintChatPanel: React.FC<{
           <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
             <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status:</span>
-              {(['Pending', 'Resolved'] as const).map(s => {
+              {(['Pending', 'Under Investigation', 'Resolved', 'Dismissed'] as const).map(s => {
                 const isLoadingThis = isUpdatingStatus === s;
                 const isCurrent = complaint.status === s;
                 return (
@@ -379,7 +381,7 @@ const ViolationDetailPanel: React.FC<{
   category: VehicleCategory;
   onClose: () => void;
   onDeleteRequest: (violation: ViolationRecord) => void;
-  onStatusUpdate?: (status: 'Pending' | 'Settled') => void;
+  onStatusUpdate?: (status: ViolationStatus) => void;
 }> = ({ violation, category, onClose, onDeleteRequest, onStatusUpdate }) => {
   const { updateViolationStatus } = useFranchise();
   const [syncFeedback, setSyncFeedback] = useState<{ type: 'loading' | 'success'; message: string } | null>(null);
@@ -387,7 +389,7 @@ const ViolationDetailPanel: React.FC<{
   const [adminRemarks, setAdminRemarks] = useState(violation.remarks || '');
   const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string } | null>(null);
 
-  const handleStatusChange = async (s: 'Pending' | 'Settled') => {
+  const handleStatusChange = async (s: ViolationStatus) => {
     if (isUpdatingStatus) return;
     setIsUpdatingStatus(s);
     setSyncFeedback({
@@ -430,7 +432,9 @@ const ViolationDetailPanel: React.FC<{
 
   const statusColors: Record<string, string> = {
     'Pending': 'bg-amber-100 text-amber-800 border-amber-300',
+    'Under Investigation': 'bg-indigo-100 text-indigo-800 border-indigo-300',
     'Settled': 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    'Dismissed': 'bg-slate-100 text-slate-600 border-slate-300',
   };
 
   const rawEvidence = violation.evidenceImage || (violation as any).evidence_image || (violation as any).evidence_url || (violation as any).photo_url || (violation as any).image_url || (violation as any).attachment_url || (violation as any).proof_image || (violation as any).photo || (violation as any).image;
@@ -541,7 +545,7 @@ const ViolationDetailPanel: React.FC<{
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2">
               <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status:</span>
-                {(['Pending', 'Settled'] as const).map(s => {
+                {(['Pending', 'Under Investigation', 'Settled', 'Dismissed'] as const).map(s => {
                   const isLoadingThis = isUpdatingStatus === s;
                   const isCurrent = violation.status === s;
                   return (
@@ -890,12 +894,16 @@ export const PendingReviewsTable: React.FC = () => {
   });
 
   const statusBadge = (status: string) => {
-    if (status === 'Resolved') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+    if (status === 'Resolved' || status === 'Settled') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+    if (status === 'Under Investigation') return 'bg-indigo-100 text-indigo-800 border border-indigo-200';
+    if (status === 'Dismissed') return 'bg-slate-100 text-slate-600 border border-slate-300';
     return 'bg-amber-100 text-amber-800 border border-amber-200';
   };
 
   const statusIcon = (status: string) => {
-    if (status === 'Resolved') return <CheckCircle2 className="h-3 w-3" />;
+    if (status === 'Resolved' || status === 'Settled') return <CheckCircle2 className="h-3 w-3" />;
+    if (status === 'Under Investigation') return <Search className="h-3 w-3" />;
+    if (status === 'Dismissed') return <X className="h-3 w-3" />;
     return <Clock className="h-3 w-3" />;
   };
 
@@ -991,10 +999,10 @@ export const PendingReviewsTable: React.FC = () => {
             >
               <MessageSquare className="h-3.5 w-3.5" />
               <span>Passenger Complaints</span>
-              {filteredComplaints.filter(c => c.status === 'Pending').length > 0 && (
+              {filteredComplaints.filter(c => c.status === 'Pending' || c.status === 'Under Investigation').length > 0 && (
                 <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${activeTab === 'complaints' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'
                   }`}>
-                  {filteredComplaints.filter(c => c.status === 'Pending').length}
+                  {filteredComplaints.filter(c => c.status === 'Pending' || c.status === 'Under Investigation').length}
                 </span>
               )}
             </button>
@@ -1009,10 +1017,10 @@ export const PendingReviewsTable: React.FC = () => {
             >
               <ShieldAlert className="h-3.5 w-3.5" />
               <span>Enforcer Violations</span>
-              {filteredViolations.filter(v => v.status === 'Pending').length > 0 && (
+              {filteredViolations.filter(v => v.status === 'Pending' || v.status === 'Under Investigation').length > 0 && (
                 <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${activeTab === 'violations' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'
                   }`}>
-                  {filteredViolations.filter(v => v.status === 'Pending').length}
+                  {filteredViolations.filter(v => v.status === 'Pending' || v.status === 'Under Investigation').length}
                 </span>
               )}
             </button>

@@ -1,4 +1,4 @@
-import type { FareMatrixItem, FranchiseRecord, FranchiseStatus, VehicleCategory, ViolationRecord, PassengerComplaint, ComplaintChatMessage, PendingReview, AdminAccount, EnforcerAccount, PassengerAccount } from '../types';
+import type { FareMatrixItem, FranchiseRecord, FranchiseStatus, VehicleCategory, ViolationRecord, ViolationStatus, PassengerComplaint, ComplaintStatus, ComplaintChatMessage, PendingReview, AdminAccount, EnforcerAccount, PassengerAccount } from '../types';
 import { cleanFare, getDefaultFareMatrix, buildPermanentQrPayload, isRecordExpired, resolveFranchiseStatus } from '../utils/fareUtils';
 import { normalizeAdminRole } from '../utils/roles';
 
@@ -892,6 +892,13 @@ export async function fetchViolationsFromSupabase(category?: VehicleCategory): P
 
               const evidenceFile = v.evidence_filename || v.evidenceFilename || v.attachment_name || undefined;
 
+              const rawViolStatus = (v.status || 'Pending').toString().trim();
+              const normalizedViolStatus: ViolationStatus =
+                /settle/i.test(rawViolStatus) ? 'Settled' :
+                  /dismiss/i.test(rawViolStatus) ? 'Dismissed' :
+                    /investigat/i.test(rawViolStatus) ? 'Under Investigation' :
+                      'Pending';
+
               allViolations.push({
                 id: v.id,
                 franchiseId: v.franchise_id || '',
@@ -907,7 +914,7 @@ export async function fetchViolationsFromSupabase(category?: VehicleCategory): P
                 reportedBy: v.reported_by || v.enforcer_name || v.complainant_name || 'Traffic Enforcer',
                 dateSubmitted: v.incident_date || v.date_submitted || (v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0]),
                 remarks: v.remarks || v.description || '',
-                status: v.status === 'Settled' ? 'Settled' : 'Pending',
+                status: normalizedViolStatus,
                 evidenceImage: rawImg,
                 evidenceFilename: evidenceFile,
                 vehicleCategory: tblCategory as VehicleCategory
@@ -1027,7 +1034,7 @@ export async function sendMobileNotificationInSupabase(data: {
 /** Update violation status in Supabase and sync with mobile */
 export async function updateViolationStatusInSupabase(
   violationId: string,
-  status: 'Pending' | 'Settled',
+  status: ViolationStatus,
   category: VehicleCategory = 'Tricycle',
   details?: { enforcerName?: string; reportedBy?: string; plateNumber?: string; violationType?: string; remarks?: string }
 ) {
@@ -1062,11 +1069,11 @@ export async function updateViolationStatusInSupabase(
     }
   }
 
-  // Fallback to match by plate number if ID did not match
+  // Fallback to match by plate number on open citations if ID did not match
   if (!patched && details?.plateNumber) {
     for (const tbl of targetTables) {
       try {
-        const r = await patchWithFallback(tbl, `city_plate_number=eq.${encodeURIComponent(details.plateNumber)}&status=eq.Pending`, updatePayload);
+        const r = await patchWithFallback(tbl, `city_plate_number=eq.${encodeURIComponent(details.plateNumber)}&status=in.(Pending,"Under Investigation")`, updatePayload);
         if (r && (!Array.isArray(r) || r.length > 0)) {
           res = r;
           patched = true;
@@ -1078,8 +1085,18 @@ export async function updateViolationStatusInSupabase(
 
   try {
     // Send real-time notification to Enforcer and Reporter Mobile System
-    const title = `Citation Decision: ${status}`;
-    const msg = `Violation citation (${details?.violationType || 'Infraction'}) for plate ${details?.plateNumber || ''} has been marked as [${status}].`;
+    const title = status === 'Under Investigation'
+      ? 'Citation Under Investigation'
+      : status === 'Dismissed'
+        ? 'Citation Dismissed'
+        : `Citation Decision: ${status}`;
+    const msg = details?.remarks
+      ? `TRD [${status}] — Plate ${details?.plateNumber || ''}: ${details.remarks}`
+      : status === 'Under Investigation'
+        ? `Violation citation (${details?.violationType || 'Infraction'}) for plate ${details?.plateNumber || ''} is now Under Investigation by TRD Administration.`
+        : status === 'Dismissed'
+          ? `Violation citation (${details?.violationType || 'Infraction'}) for plate ${details?.plateNumber || ''} was Dismissed following TRD investigation.`
+          : `Violation citation (${details?.violationType || 'Infraction'}) for plate ${details?.plateNumber || ''} has been marked as [${status}].`;
 
     await sendMobileNotificationInSupabase({
       recipient_type: 'enforcer',
@@ -1172,6 +1189,14 @@ export async function deleteFranchiseRecordInSupabase(
     }
     if (plate) {
       await fetch(`${SUPABASE_URL}/rest/v1/${qrCodes}?city_plate_number=eq.${encodeURIComponent(plate)}`, {
+        method: 'DELETE',
+        headers: getHeaders()
+      }).catch(() => { });
+    }
+
+    // 1b. Delete associated driver photo rows so deleted units leave no orphan photos
+    if (plate) {
+      await fetch(`${SUPABASE_URL}/rest/v1/driver_photos?or=(city_plate_number.eq.${encodeURIComponent(plate)},mtop_number.eq.${encodeURIComponent(plate)})`, {
         method: 'DELETE',
         headers: getHeaders()
       }).catch(() => { });
@@ -1331,14 +1356,24 @@ export async function saveDriverRegistryUpdateInSupabase(data: {
   if (data.tourist_guide !== undefined) updateBody.tourist_guide = data.tourist_guide;
   if (data.expiration_date !== undefined) updateBody.expiration_date = cleanDateForDB(data.expiration_date);
 
-  // Status & Availability
-  const isSuspended = data.status === 'Suspended' || /suspend/i.test(data.status || '');
+  // Status & Availability (respect DB CHECK constraint: 'Active', 'Pending Renewal', 'Deactivated', 'Under Review')
+  const isSuspended = data.status === 'Suspended' || /suspend/i.test(data.status || '') || /suspend/i.test(data.availability || '');
+  const isExpiredStatus = data.status === 'Expired';
   if (isSuspended) {
     updateBody.availability = 'Suspended';
-    updateBody.status = 'Suspended';
+    updateBody.status = 'Under Review';
+  } else if (isExpiredStatus) {
+    updateBody.availability = 'Expired (Permit Needs Renewal)';
+    updateBody.status = 'Pending Renewal';
   } else {
     if (data.status !== undefined) updateBody.status = data.status;
-    if (data.availability !== undefined) updateBody.availability = data.availability;
+    if (data.availability !== undefined) {
+      updateBody.availability = data.availability;
+    } else if (data.status === 'Active') {
+      updateBody.availability = 'Available / On-Duty';
+    } else if (data.status === 'Deactivated') {
+      updateBody.availability = 'Deactivated';
+    }
   }
 
   // Official Receipt & Payment
@@ -1674,12 +1709,14 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
         image: evidenceImg,
         filename: evidenceFile,
       };
-      // Resolve status: only 'Pending' or 'Resolved' exist in the system (legacy 'escalat' maps to 'Resolved')
+      // Resolve status across full lifecycle: 'Pending' | 'Under Investigation' | 'Resolved' | 'Dismissed'
       const rawStatus = (c.admin_decision || c.status || 'Pending').toString().trim();
-      const resolvedStatus: 'Pending' | 'Resolved' = (
-        rawStatus.toLowerCase().includes('resolve') || rawStatus.toLowerCase().includes('escalat') ? 'Resolved' :
-          'Pending'
-      );
+      const lowerStatus = rawStatus.toLowerCase();
+      const resolvedStatus: ComplaintStatus =
+        lowerStatus.includes('dismiss') ? 'Dismissed' :
+          (lowerStatus.includes('resolve') || lowerStatus.includes('escalat')) ? 'Resolved' :
+            lowerStatus.includes('investigat') ? 'Under Investigation' :
+              'Pending';
 
       return {
         id: c.id,
@@ -1707,16 +1744,27 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
 /** 11. Update status of passenger complaint in Supabase and notify the reporter */
 export async function updatePassengerComplaintStatusInSupabase(
   id: string,
-  status: 'Pending' | 'Resolved',
+  status: ComplaintStatus,
   details?: { complainantName?: string; cityPlateNumber?: string; issueType?: string; adminRemarks?: string }
 ) {
   try {
-    const dbStatus = status === 'Pending' ? 'Under Investigation' : status;
+    const dbStatus = status;
+    // Use 'Under TRD Investigation' in admin_decision so mobile app 4-step tracker advances to Step 3
+    const decisionValue = status === 'Under Investigation' ? 'Under TRD Investigation' : status;
+    const defaultResponse =
+      status === 'Under Investigation'
+        ? 'Your report is now Under Investigation by TRD Administration. Evidence and driver details are being verified.'
+        : status === 'Dismissed'
+          ? 'After TRD investigation, this report was closed and marked as Dismissed.'
+          : status === 'Resolved'
+            ? 'Your report has been investigated and officially Resolved by TRD Administration.'
+            : 'Report status set to Pending TRD review.';
+
     const patchPayload: any = {
       status: dbStatus,
-      admin_decision: status,
+      admin_decision: decisionValue,
       updated_at: new Date().toISOString(),
-      admin_response: details?.adminRemarks || `Status updated to ${status} by TRD Administration.`
+      admin_response: details?.adminRemarks || defaultResponse
     };
 
     let res = await patchWithFallback('passenger_complaints', `id=eq.${encodeURIComponent(id)}`, patchPayload);
@@ -1726,7 +1774,7 @@ export async function updatePassengerComplaintStatusInSupabase(
     if (!res) {
       console.warn(`[Supabase Status Fallback] Primary update failed for complaint ${id}. Retrying with admin_decision...`);
       res = await patchWithFallback('passenger_complaints', `id=eq.${encodeURIComponent(id)}`, {
-        admin_decision: status,
+        admin_decision: decisionValue,
         updated_at: new Date().toISOString()
       });
     }
@@ -1742,10 +1790,16 @@ export async function updatePassengerComplaintStatusInSupabase(
     }
 
     // Send real-time notification to Passenger Mobile App
-    const title = `Report Decision: ${status}`;
+    const title = status === 'Under Investigation'
+      ? 'Report Under Investigation'
+      : status === 'Dismissed'
+        ? 'Report Investigation Concluded: Dismissed'
+        : `Report Decision: ${status}`;
     const msg = details?.adminRemarks
-      ? `TRD Decision [${status}]: ${details.adminRemarks}`
-      : `Your passenger report regarding Plate ${details?.cityPlateNumber || ''} (${details?.issueType || 'Report'}) is now marked as [${status}].`;
+      ? `TRD [${status}]: ${details.adminRemarks}`
+      : status === 'Under Investigation'
+        ? `TRD Administration is now actively investigating your report regarding Plate ${details?.cityPlateNumber || ''} (${details?.issueType || 'Report'}).`
+        : `Your passenger report regarding Plate ${details?.cityPlateNumber || ''} (${details?.issueType || 'Report'}) is now marked as [${status}].`;
 
     await sendMobileNotificationInSupabase({
       recipient_type: 'passenger',
@@ -1755,7 +1809,7 @@ export async function updatePassengerComplaintStatusInSupabase(
       record_type: 'complaint',
       record_id: id,
       plate_number: details?.cityPlateNumber,
-      status
+      status: decisionValue
     }).catch(() => { });
 
     return res;
