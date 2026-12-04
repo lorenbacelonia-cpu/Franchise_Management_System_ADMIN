@@ -8,7 +8,9 @@ import {
   Calendar,
   Search,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  MapPin,
+  AlertTriangle
 } from 'lucide-react';
 import {
   BarChart,
@@ -32,7 +34,73 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
   embedded = false,
   showRecordsTable = !embedded,
 }) => {
-  const { activeModule, franchises } = useFranchise();
+  const { activeModule, franchises, violations = [] } = useFranchise();
+
+  // Compute Total Violations per Barangay of Tabaco City
+  const TABACO_BARANGAYS = [
+    'Agnas', 'Bacolod', 'Bangkilingan', 'Bantayan', 'Baranghawon', 'Basagan',
+    'Basud', 'Bogñabong', 'Bombon', 'Bonot', 'Buang', 'Buhian', 'Cabagnan',
+    'Cobo', 'Comon', 'Cormidal', 'Divino Rostro', 'Fatima', 'Guinobat',
+    'Hacienda', 'Magapo', 'Mariroc', 'Matagbac', 'Oras', 'Oson', 'Panal',
+    'Pawa', 'Pinagbobong', 'Quinale', 'Quinastillojan', 'Rawis', 'Sagurong',
+    'Salvacion', 'San Antonio', 'San Carlos', 'San Isidro', 'San Juan',
+    'San Lorenzo', 'San Ramon', 'San Roque', 'San Vicente', 'Santo Cristo',
+    'Sua-Igot', 'Tabiguian', 'Tagas', 'Tayhi', 'Visita', 'Poblacion', 'Centro'
+  ];
+
+  const barangayViolationsData = useMemo(() => {
+    const counts = new Map<string, {
+      barangay: string;
+      total: number;
+      open: number;
+      settled: number;
+      totalFines: number;
+    }>();
+
+    const detectBarangay = (text?: string): string | null => {
+      if (!text) return null;
+      const lower = text.toLowerCase();
+      for (const brgy of TABACO_BARANGAYS) {
+        if (lower.includes(brgy.toLowerCase())) {
+          return brgy;
+        }
+      }
+      return null;
+    };
+
+    (violations || []).forEach(v => {
+      if (v.status === 'Dismissed') return;
+      const matchedFranchise = franchises.find(f =>
+        (f.cityPlateNumber && f.cityPlateNumber === v.cityPlateNumber) ||
+        (f.mtopNumber && f.mtopNumber === v.mtopNumber)
+      );
+
+      const brgy =
+        detectBarangay(v.location) ||
+        detectBarangay(matchedFranchise?.routeParada) ||
+        detectBarangay(matchedFranchise?.driverAddress) ||
+        detectBarangay(matchedFranchise?.operatorAddress) ||
+        'Other / Unspecified Tabaco Area';
+
+      const entry = counts.get(brgy) || {
+        barangay: brgy,
+        total: 0,
+        open: 0,
+        settled: 0,
+        totalFines: 0,
+      };
+      entry.total += 1;
+      if (v.status === 'Settled') {
+        entry.settled += 1;
+      } else {
+        entry.open += 1;
+      }
+      entry.totalFines += Number(v.fineAmount) || 0;
+      counts.set(brgy, entry);
+    });
+
+    return Array.from(counts.values()).sort((a, b) => b.total - a.total);
+  }, [violations, franchises]);
 
   // State for Monthly Registration Records Table filter
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
@@ -124,7 +192,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
     if (total === 0) {
       return [
         { name: 'Tricycle', value: 1, count: 0, color: '#10b981', percentage: 50 },
-        { name: 'Pedicab', value: 1, count: 0, color: '#0284c7', percentage: 50 }
+        { name: 'Pedicab', value: 1, count: 0, color: '#8b5cf6', percentage: 50 }
       ];
     }
     const triPercent = Math.round((tricycleCount / total) * 100);
@@ -142,7 +210,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
         name: 'Pedicab',
         value: pedicabCount,
         count: pedicabCount,
-        color: '#0284c7', // Sky Blue 600
+        color: '#8b5cf6', // Violet 500
         percentage: pedPercent
       }
     ];
@@ -537,6 +605,102 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
               ))}
             </div>
           </div>
+        </div>
+
+        {/* Total Violations per Barangay (Tabaco City) */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                <MapPin className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Total Violations per Barangay — Tabaco City
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Breakdown of recorded traffic citations by barangay location &amp; assigned route (excluding dismissed cases)
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 self-start sm:self-auto">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>{barangayViolationsData.reduce((sum, b) => sum + b.total, 0)} Total Violations</span>
+            </span>
+          </div>
+
+          {barangayViolationsData.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400 italic bg-slate-50 rounded-xl border border-slate-200">
+              No violations recorded yet across Tabaco City barangays.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              {/* Bar Chart of Top Barangays */}
+              <div className="h-64 w-full bg-slate-50/70 p-3 rounded-xl border border-slate-200">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={barangayViolationsData.slice(0, 8)}
+                    margin={{ top: 10, right: 12, left: -16, bottom: 20 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis
+                      dataKey="barangay"
+                      tick={{ fontSize: 10, fill: '#475569', fontWeight: 600 }}
+                      interval={0}
+                      angle={-20}
+                      textAnchor="end"
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 10, fill: '#64748b' }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderColor: '#334155',
+                        borderRadius: '0.75rem',
+                        fontSize: '11px',
+                        color: '#fff'
+                      }}
+                    />
+                    <Bar dataKey="total" name="Violations" fill="#e11d48" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Barangay Breakdown Table */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
+                <table className="w-full text-left text-xs text-slate-700">
+                  <thead className="bg-slate-900 text-white font-bold sticky top-0">
+                    <tr>
+                      <th className="px-3.5 py-2.5">Barangay (Tabaco City)</th>
+                      <th className="px-3.5 py-2.5 text-center">Total</th>
+                      <th className="px-3.5 py-2.5 text-center">Open</th>
+                      <th className="px-3.5 py-2.5 text-center">Settled</th>
+                      <th className="px-3.5 py-2.5 text-right">Fines (PHP)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {barangayViolationsData.map((row) => (
+                      <tr key={row.barangay} className="hover:bg-slate-50">
+                        <td className="px-3.5 py-2 font-bold text-slate-900">{row.barangay}</td>
+                        <td className="px-3.5 py-2 text-center">
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700">
+                            {row.total}
+                          </span>
+                        </td>
+                        <td className="px-3.5 py-2 text-center font-semibold text-amber-700">{row.open}</td>
+                        <td className="px-3.5 py-2 text-center font-semibold text-emerald-700">{row.settled}</td>
+                        <td className="px-3.5 py-2 text-right font-mono font-bold text-slate-800">
+                          ₱{row.totalFines.toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ─── NEW ACTIVE TABLE: ALL LIST OF TRICYCLE AND PEDICAB ACTIVE ──────── */}

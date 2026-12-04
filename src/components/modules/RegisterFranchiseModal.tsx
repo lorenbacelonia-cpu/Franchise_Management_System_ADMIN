@@ -57,6 +57,9 @@ export const RegisterFranchiseModal: React.FC = () => {
   const [driverLastName, setDriverLastName] = useState('');
   const [driverFirstName, setDriverFirstName] = useState('');
   const [driverMiddleName, setDriverMiddleName] = useState('');
+  const [driverAge, setDriverAge] = useState('');
+  const [driverContact, setDriverContact] = useState('');
+  const [driverEmail, setDriverEmail] = useState('');
   const [driverPhoto, setDriverPhoto] = useState('');
   const [driverAddress, setDriverAddress] = useState('');
 
@@ -177,6 +180,9 @@ export const RegisterFranchiseModal: React.FC = () => {
     setDriverLastName('');
     setDriverFirstName('');
     setDriverMiddleName('');
+    setDriverAge('');
+    setDriverContact('');
+    setDriverEmail('');
     setDriverAddress('');
     setModelMake('');
     setColor('');
@@ -314,6 +320,8 @@ export const RegisterFranchiseModal: React.FC = () => {
       driverFirstName: driverFirstName.trim(),
       driverMiddleName: driverMiddleName.trim(),
       driverName: driverFullName,
+      driverContact: driverContact.replace(/[^0-9]/g, '').trim() || undefined,
+      driverEmail: driverEmail.trim() || undefined,
       driverAddress: (driverAddress || residentialAddress).trim(),
       driverLicenseNo: 'Verified',
       driverPhoto: driverPhoto || undefined,
@@ -439,6 +447,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                 >
                   Done / Close
                 </button>
+              </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
               </div>
             </div>
 
@@ -611,6 +659,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -661,6 +749,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                 />
               </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Age, Mobile Number & Gmail */}
@@ -705,6 +833,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   placeholder="e.g. operator@gmail.com"
                   className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                 />
+              </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
               </div>
             </div>
 
@@ -813,6 +981,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                 />
               </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Driver Address */}
@@ -902,6 +1110,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Model / Make & Color */}
@@ -930,6 +1178,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   placeholder="e.g. Blue / Silver"
                   className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                 />
+              </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
               </div>
             </div>
 
@@ -961,6 +1249,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                 >
                   <option value="Active">Active</option>
                 </select>
+              </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
               </div>
             </div>
 
@@ -996,6 +1324,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   }}
                   className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                 />
+              </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1091,6 +1459,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Fare Adjustment Matrix */}
@@ -1173,6 +1581,46 @@ export const RegisterFranchiseModal: React.FC = () => {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              {/* Driver Age, Mobile Number, Gmail (Optional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    value={driverAge}
+                    onChange={(e) => setDriverAge(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    placeholder="e.g. 32"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. 09178821920"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-bold text-slate-800 mb-1.5">
+                    Gmail (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={driverEmail}
+                    onChange={(e) => setDriverEmail(e.target.value)}
+                    placeholder="e.g. driver@gmail.com"
+                    className="w-full bg-[#d8dfe6] border border-[#c6cfd8] rounded-lg px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                  />
                 </div>
               </div>
             </div>

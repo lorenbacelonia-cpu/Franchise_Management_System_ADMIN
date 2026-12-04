@@ -1718,6 +1718,17 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
             lowerStatus.includes('investigat') ? 'Under Investigation' :
               'Pending';
 
+      const initialMessages: ComplaintChatMessage[] = [descriptionMsg];
+      if (c.admin_response && typeof c.admin_response === 'string' && c.admin_response.trim()) {
+        initialMessages.push({
+          id: `msg-admin-resp-${c.id}`,
+          sender: 'admin',
+          senderName: 'TRD Administration',
+          message: c.admin_response.trim(),
+          timestamp: c.updated_at || c.created_at || new Date().toISOString(),
+        });
+      }
+
       return {
         id: c.id,
         complainantName: c.complainant_name || 'Anonymous Citizen',
@@ -1732,7 +1743,7 @@ export async function fetchPassengerComplaintsFromSupabase(): Promise<PassengerC
         evidenceFilename: evidenceFile,
         adminRemarks: c.admin_response || (c.admin_decision && c.admin_decision !== resolvedStatus ? c.admin_decision : undefined) || undefined,
         status: resolvedStatus as any,
-        chatMessages: [descriptionMsg],
+        chatMessages: initialMessages,
       } as PassengerComplaint;
     });
   } catch (e) {

@@ -1198,23 +1198,17 @@ export const FranchiseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (Array.isArray(dbReviews)) {
         setPendingReviews(dbReviews);
       }
+      // Synchronize complaints (only for drivers/units in system record)
       if (Array.isArray(dbComplaints)) {
         const seenCompIds = new Set<string>();
-        const uniqueComplaints = dbComplaints.filter(c => {
+        const incomingComplaints = dbComplaints.filter(c => {
           if (!c || !c.id || seenCompIds.has(c.id)) return false;
           if (!isRegisteredUnit(c.cityPlateNumber, c.mtopNumber)) return false;
           seenCompIds.add(c.id);
           return true;
         });
-        setComplaints(uniqueComplaints);
-      }
 
-      // Synchronize complaints (only for drivers/units in system record)
-      if (dbComplaints && dbComplaints.length > 0) {
         setComplaints(prev => {
-          const incomingComplaints = dbComplaints.filter(c =>
-            c && c.id && isRegisteredUnit(c.cityPlateNumber, c.mtopNumber)
-          );
           return incomingComplaints.map(incoming => {
             const existing = prev.find(p => p.id === incoming.id);
             if (existing) {

@@ -24,7 +24,12 @@ import {
   Printer,
   Camera,
   Upload,
-  Mail
+  Mail,
+  History,
+  FileText,
+  ShieldAlert,
+  Archive,
+  Clock
 } from 'lucide-react';
 import { formatTitleCase, formatCodeUpper } from '../../utils/formatters';
 import { cleanFare, getDefaultFareMatrix, resolveFranchiseStatus, isRecordExpired } from '../../utils/fareUtils';
@@ -46,6 +51,17 @@ interface FareRow {
   seniorPwdFare: string;
 }
 
+interface ArchivedDriverRecord {
+  id: string;
+  driverName: string;
+  driverPhoto?: string;
+  driverAddress?: string;
+  archivedAt: string;
+  replacedBy: string;
+}
+
+const STORAGE_KEY_ARCHIVED_DRIVERS = 'tabaco_trd_archived_drivers_v1';
+
 const splitFullName = (fullName?: string) => {
   if (!fullName) return { first: '', middle: '', last: '' };
   const parts = fullName.trim().split(/\s+/);
@@ -58,9 +74,34 @@ const splitFullName = (fullName?: string) => {
 };
 
 export const DriverRegistryModal: React.FC = () => {
-  const { activeModule, franchises = [], updateDriver } = useFranchise();
+  const { activeModule, franchises = [], violations = [], complaints = [], updateDriver } = useFranchise();
   const [searchTerm, setSearchTerm] = useState('');
   const [notification, setNotification] = useState<string | null>(null);
+
+  // Archived Drivers State (persisted per plate/MTOP)
+  const [archivedDriversMap, setArchivedDriversMap] = useState<Record<string, ArchivedDriverRecord[]>>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_ARCHIVED_DRIVERS);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Selected Driver History & Operator History Modal States
+  const [selectedDriverHistory, setSelectedDriverHistory] = useState<{
+    unit: FranchiseRecord;
+    driverName: string;
+    driverPhoto?: string;
+    isArchived: boolean;
+    archivedAt?: string;
+    replacedBy?: string;
+  } | null>(null);
+
+  const [selectedOperatorHistory, setSelectedOperatorHistory] = useState<{
+    unit: FranchiseRecord;
+    operatorName: string;
+  } | null>(null);
 
   // Category Filter and Pagination states
   const [categoryFilter, setCategoryFilter] = useState<'All' | 'Tricycle' | 'Pedicab'>('All');
@@ -384,6 +425,31 @@ export const DriverRegistryModal: React.FC = () => {
       const targetPlate = editingUnit.cityPlateNumber || editingUnit.mtopNumber;
       const finalOwnerName = [ownerFirstName, ownerMiddleName, ownerLastName].map(s => s.trim()).filter(Boolean).join(' ');
       const finalDriverName = [driverFirstName, driverMiddleName, driverLastName].map(s => s.trim()).filter(Boolean).join(' ') || editingUnit.driverName || 'No Driver Assigned';
+
+      // Archive previous driver if driver was changed
+      const prevDriver = (editingUnit.driverName || '').trim();
+      if (prevDriver && prevDriver !== 'No Driver Assigned' && prevDriver.toLowerCase() !== finalDriverName.toLowerCase()) {
+        const plateKey = (targetPlate || '').trim().toUpperCase();
+        const newArchiveEntry: ArchivedDriverRecord = {
+          id: `arch-${Date.now()}`,
+          driverName: prevDriver,
+          driverPhoto: editingUnit.driverPhoto,
+          driverAddress: editingUnit.driverAddress,
+          archivedAt: new Date().toISOString(),
+          replacedBy: finalDriverName,
+        };
+        setArchivedDriversMap(prev => {
+          const existing = prev[plateKey] || [];
+          const updated = {
+            ...prev,
+            [plateKey]: [newArchiveEntry, ...existing],
+          };
+          try {
+            localStorage.setItem(STORAGE_KEY_ARCHIVED_DRIVERS, JSON.stringify(updated));
+          } catch { }
+          return updated;
+        });
+      }
 
       await updateDriver(targetPlate, {
         id: editingUnit.id,
@@ -1525,14 +1591,25 @@ export const DriverRegistryModal: React.FC = () => {
 
                   {/* Body: Two distinct columns for Operator vs Driver */}
                   <div className="space-y-2.5 text-xs">
-                    {/* Operator Box */}
-                    <div className="bg-white p-3 rounded-xl border border-indigo-100 space-y-1.5 shadow-2xs">
+                    {/* Operator Box (Clickable for Renewals & Fees History) */}
+                    <div
+                      onClick={() => setSelectedOperatorHistory({
+                        unit: item,
+                        operatorName: item.operatorName || item.ownerName || 'Unassigned Operator',
+                      })}
+                      className="bg-white p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:shadow-md space-y-1.5 shadow-2xs cursor-pointer transition-all group"
+                      title="Click to view Operator Renewal & Fees History"
+                    >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-1.5 text-[11px] font-bold text-indigo-700 uppercase tracking-wide">
                           <Building2 className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                           <span>Franchise Operator</span>
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 group-hover:bg-indigo-600 group-hover:text-white px-2 py-0.5 rounded-full transition-colors flex items-center gap-1">
+                            <Receipt className="h-2.5 w-2.5" />
+                            <span>Fees &amp; Renewals</span>
+                          </span>
                           {item.operatorContact && (
                             <span className="text-[10px] font-mono text-slate-500 flex items-center">
                               <Phone className="h-3 w-3 mr-1 text-slate-400" />
@@ -1568,14 +1645,28 @@ export const DriverRegistryModal: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Driver Box */}
-                    <div className="bg-white p-3 rounded-xl border border-emerald-100 space-y-1.5 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-1.5 text-[11px] font-bold text-emerald-700 uppercase tracking-wide">
-                          <UserCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                          <span>Authorized Driver</span>
+                    {/* Driver Box (Clickable for Reports, Violations & Renewals History) */}
+                    <div className="space-y-2">
+                      <div
+                        onClick={() => setSelectedDriverHistory({
+                          unit: item,
+                          driverName: item.driverName || 'No Driver Assigned',
+                          driverPhoto: item.driverPhoto,
+                          isArchived: false,
+                        })}
+                        className="bg-white p-3 rounded-xl border border-emerald-100 hover:border-emerald-300 hover:shadow-md space-y-1.5 shadow-2xs cursor-pointer transition-all group"
+                        title="Click to view Driver Reports, Violations & Renewal History"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-1.5 text-[11px] font-bold text-emerald-700 uppercase tracking-wide">
+                            <UserCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            <span>Authorized Driver</span>
+                          </div>
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 group-hover:bg-emerald-600 group-hover:text-white px-2 py-0.5 rounded-full transition-colors flex items-center gap-1">
+                            <History className="h-2.5 w-2.5" />
+                            <span>View History</span>
+                          </span>
                         </div>
-                      </div>
                       <div className="flex items-center space-x-2.5 pt-0.5">
                         {item.driverPhoto ? (
                           <img
@@ -1628,6 +1719,62 @@ export const DriverRegistryModal: React.FC = () => {
                           <span className="truncate">{item.driverAddress}</span>
                         </p>
                       )}
+                      </div>
+
+                      {/* Archived Drivers Strip */}
+                      {(() => {
+                        const plateKey = (item.cityPlateNumber || item.mtopNumber || '').trim().toUpperCase();
+                        const localArchived = archivedDriversMap[plateKey] || [];
+                        const historyArchived: ArchivedDriverRecord[] = (item.nameChangeHistory || [])
+                          .filter(h => h.previousDriverName && h.previousDriverName !== item.driverName)
+                          .map(h => ({
+                            id: h.id,
+                            driverName: h.previousDriverName,
+                            archivedAt: h.changedAt,
+                            replacedBy: h.newDriverName,
+                          }));
+                        const seenNames = new Set<string>();
+                        const combinedArchived = [...localArchived, ...historyArchived].filter(a => {
+                          const key = a.driverName.trim().toLowerCase();
+                          if (!key || seenNames.has(key)) return false;
+                          seenNames.add(key);
+                          return true;
+                        });
+
+                        if (combinedArchived.length === 0) return null;
+
+                        return (
+                          <div className="bg-slate-100/90 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                              <Archive className="h-3 w-3 text-slate-500" />
+                              <span>Archived Drivers ({combinedArchived.length}) — Click to View History</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {combinedArchived.map((arch) => (
+                                <button
+                                  key={arch.id}
+                                  type="button"
+                                  onClick={() => setSelectedDriverHistory({
+                                    unit: item,
+                                    driverName: arch.driverName,
+                                    driverPhoto: arch.driverPhoto,
+                                    isArchived: true,
+                                    archivedAt: arch.archivedAt,
+                                    replacedBy: arch.replacedBy,
+                                  })}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-300 text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
+                                >
+                                  <History className="h-3 w-3 text-amber-600" />
+                                  <span>{arch.driverName}</span>
+                                  <span className="text-[9px] opacity-70 font-normal">
+                                    ({new Date(arch.archivedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -1732,6 +1879,246 @@ export const DriverRegistryModal: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* ── MODAL: DRIVER HISTORY (REPORTS, VIOLATIONS & RENEWALS) ── */}
+      {selectedDriverHistory && (() => {
+        const { unit, driverName, driverPhoto: histPhoto, isArchived, archivedAt, replacedBy } = selectedDriverHistory;
+        const unitPlate = (unit.cityPlateNumber || '').trim().toUpperCase();
+        const unitMtop = (unit.mtopNumber || '').trim().toUpperCase();
+        const driverLower = driverName.trim().toLowerCase();
+
+        const driverViolations = (violations || []).filter(v => {
+          const vPlate = (v.cityPlateNumber || '').trim().toUpperCase();
+          const vMtop = (v.mtopNumber || '').trim().toUpperCase();
+          const vDriver = (v.driverName || '').trim().toLowerCase();
+          const plateMatch = (unitPlate && vPlate === unitPlate) || (unitMtop && vMtop === unitMtop);
+          const nameMatch = driverLower && vDriver === driverLower;
+          return isArchived ? (plateMatch && nameMatch) : (plateMatch || nameMatch);
+        });
+
+        const driverComplaints = (complaints || []).filter(c => {
+          const cPlate = (c.cityPlateNumber || '').trim().toUpperCase();
+          const cMtop = (c.mtopNumber || '').trim().toUpperCase();
+          return (unitPlate && cPlate === unitPlate) || (unitMtop && cMtop === unitMtop);
+        });
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fadeIn"
+            onClick={() => setSelectedDriverHistory(null)}
+          >
+            <div
+              className="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  {histPhoto ? (
+                    <img src={histPhoto} alt={driverName} className="h-11 w-11 rounded-xl object-cover border border-emerald-400" />
+                  ) : (
+                    <div className="h-11 w-11 rounded-xl bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-300 font-black text-sm">
+                      {driverName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold">{driverName}</h3>
+                      {isArchived ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                          Archived Driver
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                          Active Driver
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      Unit: <span className="font-mono font-bold text-white">{unit.cityPlateNumber || unit.mtopNumber}</span> ({unit.vehicleCategory})
+                      {isArchived && archivedAt && ` • Archived ${new Date(archivedAt).toLocaleDateString()}${replacedBy ? ` (Replaced by ${replacedBy})` : ''}`}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDriverHistory(null)}
+                  className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5 overflow-y-auto space-y-5 text-xs">
+                {/* Summary KPI */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-sky-50 border border-sky-200 rounded-xl p-3">
+                    <span className="text-[10px] font-bold uppercase text-sky-700">Passenger Reports</span>
+                    <p className="text-lg font-black text-sky-900">{driverComplaints.length}</p>
+                  </div>
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    <span className="text-[10px] font-bold uppercase text-rose-700">Violations</span>
+                    <p className="text-lg font-black text-rose-900">{driverViolations.length}</p>
+                  </div>
+                </div>
+
+                {/* 1. Passenger Reports */}
+                <div className="space-y-2">
+                  <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-sky-600" />
+                    <span>Passenger Reports ({driverComplaints.length})</span>
+                  </h4>
+                  {driverComplaints.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      No passenger reports recorded.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {driverComplaints.map(c => (
+                        <div key={c.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-bold text-sky-800">{c.issueType}</p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{c.description}</p>
+                            <p className="text-[10px] text-slate-400 mt-1 font-mono">Date: {c.incidentDate}</p>
+                          </div>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 shrink-0">
+                            {c.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Violations */}
+                <div className="space-y-2">
+                  <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                    <ShieldAlert className="h-4 w-4 text-rose-600" />
+                    <span>Violations &amp; Citations ({driverViolations.length})</span>
+                  </h4>
+                  {driverViolations.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      No violation citations recorded.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {driverViolations.map(v => (
+                        <div key={v.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-bold text-rose-700">{v.violationType}</p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">
+                              Fine: ₱{(Number(v.fineAmount) || 0).toFixed(2)} • Enforcer: {v.enforcerName || 'TRD'}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-1 font-mono">Date: {v.dateSubmitted}</p>
+                          </div>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 shrink-0">
+                            {v.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── MODAL: OPERATOR HISTORY (RENEWALS & FEES PAID ONLY) ── */}
+      {selectedOperatorHistory && (() => {
+        const { unit, operatorName } = selectedOperatorHistory;
+        const paymentTransactions = (unit.transactionHistory || []).filter(
+          t => t.type === 'Renewal' || t.type === 'Registration' || t.type === 'Fee Payment' || t.amountPaid || t.orNumber
+        );
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fadeIn"
+            onClick={() => setSelectedOperatorHistory(null)}
+          >
+            <div
+              className="bg-white w-full max-w-xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="bg-indigo-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-indigo-300 font-black">
+                    <Receipt className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold">{operatorName}</h3>
+                    <p className="text-[11px] text-indigo-200">
+                      Operator Renewals &amp; Fees History • Unit <span className="font-mono font-bold text-white">{unit.cityPlateNumber || unit.mtopNumber}</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOperatorHistory(null)}
+                  className="p-1.5 text-indigo-300 hover:text-white rounded-lg hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+                {/* Latest Official Receipt Summary */}
+                <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-indigo-600">OR / Receipt No.</span>
+                    <p className="font-mono font-bold text-slate-900">{unit.orNumber || unit.receiptNumber || '—'}</p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-indigo-600">Amount Paid</span>
+                    <p className="font-mono font-bold text-emerald-700">
+                      {unit.amountPaid ? `₱${Number(unit.amountPaid).toFixed(2)}` : '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-indigo-600">Payment Date</span>
+                    <p className="font-mono font-semibold text-slate-800">{unit.paymentDate || unit.registrationDate || '—'}</p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-indigo-600">Next Expiry</span>
+                    <p className="font-mono font-semibold text-slate-800">{unit.expirationDate || '—'}</p>
+                  </div>
+                </div>
+
+                {/* Renewals & Fee Payments Log */}
+                <div className="space-y-2">
+                  <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-indigo-600" />
+                    <span>Renewals &amp; Fees Paid ({paymentTransactions.length || 1})</span>
+                  </h4>
+                  {paymentTransactions.length > 0 ? (
+                    <div className="space-y-2">
+                      {paymentTransactions.map(tx => (
+                        <div key={tx.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-bold text-indigo-900">{tx.type}</p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{tx.description}</p>
+                            {(tx.orNumber || tx.amountPaid) && (
+                              <p className="text-[10px] font-mono text-emerald-700 font-bold mt-1">
+                                {tx.orNumber ? `OR: ${tx.orNumber}` : ''} {tx.amountPaid ? `• ₱${Number(tx.amountPaid).toFixed(2)}` : ''}
+                              </p>
+                            )}
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-500 shrink-0">{tx.date}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+                      Initial Franchise Registration / Renewal recorded on <strong className="font-mono">{unit.paymentDate || unit.registrationDate || '—'}</strong>
+                      {unit.amountPaid ? ` — Amount Paid: ₱${Number(unit.amountPaid).toFixed(2)}` : ''}.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
