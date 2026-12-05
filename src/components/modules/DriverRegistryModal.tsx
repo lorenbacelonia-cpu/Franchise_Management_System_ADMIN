@@ -28,7 +28,6 @@ import {
   History,
   FileText,
   ShieldAlert,
-  Archive,
   Clock
 } from 'lucide-react';
 import { formatTitleCase, formatCodeUpper } from '../../utils/formatters';
@@ -61,6 +60,18 @@ interface ArchivedDriverRecord {
 }
 
 const STORAGE_KEY_ARCHIVED_DRIVERS = 'tabaco_trd_archived_drivers_v1';
+const STORAGE_KEY_ARCHIVED_OPERATORS = 'tabaco_trd_archived_operators_v1';
+
+interface ArchivedOperatorRecord {
+  id: string;
+  operatorName: string;
+  age?: string;
+  operatorContact?: string;
+  gmail?: string;
+  residentialAddress?: string;
+  changedAt: string;
+  replacedBy: string;
+}
 
 const splitFullName = (fullName?: string) => {
   if (!fullName) return { first: '', middle: '', last: '' };
@@ -78,10 +89,19 @@ export const DriverRegistryModal: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [notification, setNotification] = useState<string | null>(null);
 
-  // Archived Drivers State (persisted per plate/MTOP)
+  // Archived Drivers & Operators State (persisted per plate/MTOP)
   const [archivedDriversMap, setArchivedDriversMap] = useState<Record<string, ArchivedDriverRecord[]>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_ARCHIVED_DRIVERS);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [archivedOperatorsMap, setArchivedOperatorsMap] = useState<Record<string, ArchivedOperatorRecord[]>>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_ARCHIVED_OPERATORS);
       return saved ? JSON.parse(saved) : {};
     } catch {
       return {};
@@ -425,6 +445,45 @@ export const DriverRegistryModal: React.FC = () => {
       const targetPlate = editingUnit.cityPlateNumber || editingUnit.mtopNumber;
       const finalOwnerName = [ownerFirstName, ownerMiddleName, ownerLastName].map(s => s.trim()).filter(Boolean).join(' ');
       const finalDriverName = [driverFirstName, driverMiddleName, driverLastName].map(s => s.trim()).filter(Boolean).join(' ') || editingUnit.driverName || 'No Driver Assigned';
+
+      // Archive previous operator snapshot if operator details were changed
+      const prevOperator = (editingUnit.operatorName || editingUnit.ownerName || '').trim();
+      const prevOpContact = (editingUnit.operatorContact || editingUnit.ownerContact || '').trim();
+      const prevOpGmail = (editingUnit.operatorEmail || editingUnit.email || editingUnit.gmail || '').trim();
+      const prevOpAddress = (editingUnit.residentialAddress || editingUnit.operatorAddress || '').trim();
+      const prevOpAge = (editingUnit.age || '').trim();
+
+      const operatorChanged =
+        (prevOperator && prevOperator.toLowerCase() !== finalOwnerName.toLowerCase()) ||
+        prevOpContact !== ownerContact.trim() ||
+        prevOpGmail !== gmail.trim() ||
+        prevOpAddress !== cleanAddress(residentialAddress) ||
+        prevOpAge !== age.trim();
+
+      if (prevOperator && operatorChanged) {
+        const plateKey = (targetPlate || '').trim().toUpperCase();
+        const newOpArchive: ArchivedOperatorRecord = {
+          id: `op-arch-${Date.now()}`,
+          operatorName: prevOperator,
+          age: prevOpAge || undefined,
+          operatorContact: prevOpContact || undefined,
+          gmail: prevOpGmail || undefined,
+          residentialAddress: prevOpAddress || undefined,
+          changedAt: new Date().toISOString(),
+          replacedBy: finalOwnerName,
+        };
+        setArchivedOperatorsMap(prev => {
+          const existing = prev[plateKey] || [];
+          const updated = {
+            ...prev,
+            [plateKey]: [newOpArchive, ...existing],
+          };
+          try {
+            localStorage.setItem(STORAGE_KEY_ARCHIVED_OPERATORS, JSON.stringify(updated));
+          } catch { }
+          return updated;
+        });
+      }
 
       // Archive previous driver if driver was changed
       const prevDriver = (editingUnit.driverName || '').trim();
@@ -1720,61 +1779,6 @@ export const DriverRegistryModal: React.FC = () => {
                         </p>
                       )}
                       </div>
-
-                      {/* Archived Drivers Strip */}
-                      {(() => {
-                        const plateKey = (item.cityPlateNumber || item.mtopNumber || '').trim().toUpperCase();
-                        const localArchived = archivedDriversMap[plateKey] || [];
-                        const historyArchived: ArchivedDriverRecord[] = (item.nameChangeHistory || [])
-                          .filter(h => h.previousDriverName && h.previousDriverName !== item.driverName)
-                          .map(h => ({
-                            id: h.id,
-                            driverName: h.previousDriverName,
-                            archivedAt: h.changedAt,
-                            replacedBy: h.newDriverName,
-                          }));
-                        const seenNames = new Set<string>();
-                        const combinedArchived = [...localArchived, ...historyArchived].filter(a => {
-                          const key = a.driverName.trim().toLowerCase();
-                          if (!key || seenNames.has(key)) return false;
-                          seenNames.add(key);
-                          return true;
-                        });
-
-                        if (combinedArchived.length === 0) return null;
-
-                        return (
-                          <div className="bg-slate-100/90 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-                              <Archive className="h-3 w-3 text-slate-500" />
-                              <span>Archived Drivers ({combinedArchived.length}) — Click to View History</span>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              {combinedArchived.map((arch) => (
-                                <button
-                                  key={arch.id}
-                                  type="button"
-                                  onClick={() => setSelectedDriverHistory({
-                                    unit: item,
-                                    driverName: arch.driverName,
-                                    driverPhoto: arch.driverPhoto,
-                                    isArchived: true,
-                                    archivedAt: arch.archivedAt,
-                                    replacedBy: arch.replacedBy,
-                                  })}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-300 text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
-                                >
-                                  <History className="h-3 w-3 text-amber-600" />
-                                  <span>{arch.driverName}</span>
-                                  <span className="text-[9px] opacity-70 font-normal">
-                                    ({new Date(arch.archivedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })()}
                     </div>
                   </div>
 
@@ -1949,6 +1953,36 @@ export const DriverRegistryModal: React.FC = () => {
               </div>
 
               <div className="p-4 sm:p-5 overflow-y-auto space-y-5 text-xs">
+                {/* Driver Details Card */}
+                <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3.5 space-y-2">
+                  <h4 className="font-bold text-emerald-900 flex items-center gap-1.5 text-xs">
+                    <UserCheck className="h-4 w-4 text-emerald-600" />
+                    <span>Driver Details</span>
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-emerald-700">Full Name</span>
+                      <p className="font-bold text-slate-900">{driverName}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-emerald-700">Contact Number</span>
+                      <p className="font-mono font-semibold text-slate-800">{unit.driverContact || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-emerald-700">Gmail</span>
+                      <p className="font-mono font-semibold text-slate-800">{unit.driverEmail || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-emerald-700">License No.</span>
+                      <p className="font-mono font-semibold text-slate-800">{unit.driverLicenseNo || 'Verified'}</p>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="text-[10px] font-bold uppercase text-emerald-700">Address</span>
+                      <p className="font-medium text-slate-800">{unit.driverAddress || '—'}</p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Summary KPI */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-sky-50 border border-sky-200 rounded-xl p-3">
@@ -2018,6 +2052,72 @@ export const DriverRegistryModal: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Driver Change / Archived Drivers History (Inside Driver Modal) */}
+                {(() => {
+                  const plateKey = (unit.cityPlateNumber || unit.mtopNumber || '').trim().toUpperCase();
+                  const localArchived = archivedDriversMap[plateKey] || [];
+                  const historyArchived: ArchivedDriverRecord[] = (unit.nameChangeHistory || [])
+                    .filter(h => h.previousDriverName && h.previousDriverName !== unit.driverName)
+                    .map(h => ({
+                      id: h.id,
+                      driverName: h.previousDriverName,
+                      archivedAt: h.changedAt,
+                      replacedBy: h.newDriverName,
+                    }));
+                  const seenNames = new Set<string>();
+                  const combinedArchived = [...localArchived, ...historyArchived].filter(a => {
+                    const key = a.driverName.trim().toLowerCase();
+                    if (!key || seenNames.has(key)) return false;
+                    seenNames.add(key);
+                    return true;
+                  });
+
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-slate-200">
+                      <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <History className="h-4 w-4 text-amber-600" />
+                        <span>Driver Change History ({combinedArchived.length})</span>
+                      </h4>
+                      {combinedArchived.length === 0 ? (
+                        <p className="text-[11px] text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
+                          No previous driver changes recorded yet.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {combinedArchived.map((arch) => (
+                            <div
+                              key={arch.id}
+                              onClick={() => setSelectedDriverHistory({
+                                unit,
+                                driverName: arch.driverName,
+                                driverPhoto: arch.driverPhoto,
+                                isArchived: true,
+                                archivedAt: arch.archivedAt,
+                                replacedBy: arch.replacedBy,
+                              })}
+                              className="p-3 rounded-xl bg-amber-50/70 hover:bg-amber-100/70 border border-amber-200 flex items-start justify-between gap-2 cursor-pointer transition-colors"
+                            >
+                              <div>
+                                <p className="font-bold text-amber-950">
+                                  Previous: {arch.driverName}{arch.replacedBy ? ` → ${arch.replacedBy}` : ''}
+                                </p>
+                                {arch.driverAddress && (
+                                  <p className="text-[10px] text-amber-900/80 mt-0.5">
+                                    Address: <strong>{arch.driverAddress}</strong>
+                                  </p>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                {new Date(arch.archivedAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -2062,6 +2162,36 @@ export const DriverRegistryModal: React.FC = () => {
               </div>
 
               <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+                {/* Operator Details Card */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                  <h4 className="font-bold text-slate-900 flex items-center gap-1.5 text-xs">
+                    <Building2 className="h-4 w-4 text-indigo-600" />
+                    <span>Operator Details</span>
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-500">Full Name</span>
+                      <p className="font-bold text-slate-900">{operatorName}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-500">Age</span>
+                      <p className="font-mono font-semibold text-slate-800">{unit.age || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-500">Contact Number</span>
+                      <p className="font-mono font-semibold text-slate-800">{unit.operatorContact || unit.ownerContact || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-500">Gmail</span>
+                      <p className="font-mono font-semibold text-slate-800">{unit.operatorEmail || unit.email || unit.gmail || '—'}</p>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="text-[10px] font-bold uppercase text-slate-500">Residential Address</span>
+                      <p className="font-medium text-slate-800">{unit.residentialAddress || unit.operatorAddress || '—'}</p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Latest Official Receipt Summary */}
                 <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
@@ -2114,6 +2244,80 @@ export const DriverRegistryModal: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Operator Change History */}
+                {(() => {
+                  const plateKey = (unit.cityPlateNumber || unit.mtopNumber || '').trim().toUpperCase();
+                  const localOpHistory = archivedOperatorsMap[plateKey] || [];
+                  const opChanges = (unit.nameChangeHistory || []).filter(
+                    h => h.previousOperatorName && h.newOperatorName && h.previousOperatorName.trim().toLowerCase() !== h.newOperatorName.trim().toLowerCase()
+                  );
+                  const opEditTxs = (unit.transactionHistory || []).filter(
+                    t => t.type === 'Operator Change' || t.type === 'Information Edit'
+                  );
+                  const totalHistoryCount = localOpHistory.length + opChanges.length + opEditTxs.length;
+
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-slate-200">
+                      <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <History className="h-4 w-4 text-amber-600" />
+                        <span>Operator Change History ({totalHistoryCount})</span>
+                      </h4>
+                      {totalHistoryCount === 0 ? (
+                        <p className="text-[11px] text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
+                          No operator changes recorded yet.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {localOpHistory.map(arch => (
+                            <div key={arch.id} className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="font-bold text-amber-950">
+                                  Previous: {arch.operatorName} → {arch.replacedBy}
+                                </p>
+                                <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                  {new Date(arch.changedAt).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-amber-900/80 flex flex-wrap gap-x-3 gap-y-0.5">
+                                {arch.age && <span>Age: <strong>{arch.age}</strong></span>}
+                                {arch.operatorContact && <span>Contact: <strong className="font-mono">{arch.operatorContact}</strong></span>}
+                                {arch.gmail && <span>Gmail: <strong className="font-mono">{arch.gmail}</strong></span>}
+                                {arch.residentialAddress && <span>Address: <strong>{arch.residentialAddress}</strong></span>}
+                              </div>
+                            </div>
+                          ))}
+                          {opChanges.map(ch => (
+                            <div key={ch.id} className="p-3 rounded-xl bg-amber-50/60 border border-amber-200 flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-amber-950">
+                                  {ch.previousOperatorName} → {ch.newOperatorName}
+                                </p>
+                                {ch.changedBy && (
+                                  <p className="text-[10px] text-amber-700 mt-0.5">
+                                    Updated by: {ch.changedBy}
+                                  </p>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                {new Date(ch.changedAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                          ))}
+                          {opEditTxs.map(tx => (
+                            <div key={tx.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-slate-800">{tx.type}</p>
+                                <p className="text-[11px] text-slate-600 mt-0.5">{tx.description}</p>
+                              </div>
+                              <span className="text-[10px] font-mono text-slate-500 shrink-0">{tx.date}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

@@ -34,9 +34,9 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
   embedded = false,
   showRecordsTable = !embedded,
 }) => {
-  const { activeModule, franchises, violations = [] } = useFranchise();
+  const { activeModule, setActiveModule, franchises, violations = [], complaints = [] } = useFranchise();
 
-  // Compute Total Violations per Barangay of Tabaco City
+  // Compute Total Reports & Violations per Barangay / Parada of Tabaco City, Albay
   const TABACO_BARANGAYS = [
     'Agnas', 'Bacolod', 'Bangkilingan', 'Bantayan', 'Baranghawon', 'Basagan',
     'Basud', 'Bogñabong', 'Bombon', 'Bonot', 'Buang', 'Buhian', 'Cabagnan',
@@ -45,15 +45,19 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
     'Pawa', 'Pinagbobong', 'Quinale', 'Quinastillojan', 'Rawis', 'Sagurong',
     'Salvacion', 'San Antonio', 'San Carlos', 'San Isidro', 'San Juan',
     'San Lorenzo', 'San Ramon', 'San Roque', 'San Vicente', 'Santo Cristo',
-    'Sua-Igot', 'Tabiguian', 'Tagas', 'Tayhi', 'Visita', 'Poblacion', 'Centro'
+    'Sua-Igot', 'Tabiguian', 'Tagas', 'Tayhi', 'Visita', 'Poblacion', 'Centro',
+    'Public Market'
   ];
 
-  const barangayViolationsData = useMemo(() => {
+  const barangayIncidentsData = useMemo(() => {
     const counts = new Map<string, {
       barangay: string;
+      parada: string;
+      reports: number;
+      violations: number;
       total: number;
       open: number;
-      settled: number;
+      closed: number;
       totalFines: number;
     }>();
 
@@ -68,6 +72,27 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
       return null;
     };
 
+    const getOrCreate = (brgy: string, paradaLabel?: string) => {
+      const existing = counts.get(brgy);
+      if (existing) {
+        if (paradaLabel && existing.parada === '—') existing.parada = paradaLabel;
+        return existing;
+      }
+      const created = {
+        barangay: brgy,
+        parada: paradaLabel || '—',
+        reports: 0,
+        violations: 0,
+        total: 0,
+        open: 0,
+        closed: 0,
+        totalFines: 0,
+      };
+      counts.set(brgy, created);
+      return created;
+    };
+
+    // 1. Ingest Violations (excluding Dismissed)
     (violations || []).forEach(v => {
       if (v.status === 'Dismissed') return;
       const matchedFranchise = franchises.find(f =>
@@ -76,31 +101,52 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
       );
 
       const brgy =
+        detectBarangay(matchedFranchise?.routeParada) ||
         detectBarangay(v.location) ||
+        detectBarangay(matchedFranchise?.driverAddress) ||
+        detectBarangay(matchedFranchise?.operatorAddress) ||
+        'Other / Unspecified Tabaco Area';
+
+      const entry = getOrCreate(brgy, matchedFranchise?.routeParada);
+      entry.violations += 1;
+      entry.total += 1;
+      if (v.status === 'Settled') {
+        entry.closed += 1;
+      } else {
+        entry.open += 1;
+      }
+      entry.totalFines += Number(v.fineAmount) || 0;
+    });
+
+    // 2. Ingest Passenger Reports (excluding Dismissed)
+    (complaints || []).forEach(c => {
+      if (c.status === 'Dismissed') return;
+      const matchedFranchise = franchises.find(f =>
+        (f.cityPlateNumber && f.cityPlateNumber === c.cityPlateNumber) ||
+        (f.mtopNumber && f.mtopNumber === c.mtopNumber)
+      );
+
+      const brgy =
         detectBarangay(matchedFranchise?.routeParada) ||
         detectBarangay(matchedFranchise?.driverAddress) ||
         detectBarangay(matchedFranchise?.operatorAddress) ||
         'Other / Unspecified Tabaco Area';
 
-      const entry = counts.get(brgy) || {
-        barangay: brgy,
-        total: 0,
-        open: 0,
-        settled: 0,
-        totalFines: 0,
-      };
+      const entry = getOrCreate(brgy, matchedFranchise?.routeParada);
+      entry.reports += 1;
       entry.total += 1;
-      if (v.status === 'Settled') {
-        entry.settled += 1;
+      if (c.status === 'Resolved') {
+        entry.closed += 1;
       } else {
         entry.open += 1;
       }
-      entry.totalFines += Number(v.fineAmount) || 0;
-      counts.set(brgy, entry);
     });
 
-    return Array.from(counts.values()).sort((a, b) => b.total - a.total);
-  }, [violations, franchises]);
+    // Only include barangays with at least 1 violation, sorted by total (reports + violations) descending
+    return Array.from(counts.values())
+      .filter(row => row.violations > 0)
+      .sort((a, b) => b.total - a.total);
+  }, [violations, complaints, franchises]);
 
   // State for Monthly Registration Records Table filter
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
@@ -192,7 +238,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
     if (total === 0) {
       return [
         { name: 'Tricycle', value: 1, count: 0, color: '#10b981', percentage: 50 },
-        { name: 'Pedicab', value: 1, count: 0, color: '#8b5cf6', percentage: 50 }
+        { name: 'Pedicab', value: 1, count: 0, color: '#2563eb', percentage: 50 }
       ];
     }
     const triPercent = Math.round((tricycleCount / total) * 100);
@@ -210,7 +256,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
         name: 'Pedicab',
         value: pedicabCount,
         count: pedicabCount,
-        color: '#8b5cf6', // Violet 500
+        color: '#2563eb', // Blue 600
         percentage: pedPercent
       }
     ];
@@ -607,7 +653,7 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
           </div>
         </div>
 
-        {/* Total Violations per Barangay (Tabaco City) */}
+        {/* Total Reports & Violations per Barangay / Parada (Tabaco City, Albay) */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2.5">
@@ -616,30 +662,30 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Total Violations per Barangay — Tabaco City
+                  Total Reports &amp; Violations per Barangay / Tricycle Parada — Tabaco City, Albay
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Breakdown of recorded traffic citations by barangay location &amp; assigned route (excluding dismissed cases)
+                  Sorted by total passenger reports and driver violations (highest first, excluding dismissed cases)
                 </p>
               </div>
             </div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 self-start sm:self-auto">
               <AlertTriangle className="h-3.5 w-3.5" />
-              <span>{barangayViolationsData.reduce((sum, b) => sum + b.total, 0)} Total Violations</span>
+              <span>{barangayIncidentsData.reduce((sum, b) => sum + b.total, 0)} Total Incidents</span>
             </span>
           </div>
 
-          {barangayViolationsData.length === 0 ? (
+          {barangayIncidentsData.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-400 italic bg-slate-50 rounded-xl border border-slate-200">
-              No violations recorded yet across Tabaco City barangays.
+              No passenger reports or violations recorded yet across Tabaco City barangays.
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-              {/* Bar Chart of Top Barangays */}
+              {/* Stacked Bar Chart of Top Barangays (Reports + Violations) */}
               <div className="h-64 w-full bg-slate-50/70 p-3 rounded-xl border border-slate-200">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={barangayViolationsData.slice(0, 8)}
+                    data={barangayIncidentsData.slice(0, 8)}
                     margin={{ top: 10, right: 12, left: -16, bottom: 20 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
@@ -663,39 +709,90 @@ export const ReportsAnalyticsModal: React.FC<ReportsAnalyticsModalProps> = ({
                         color: '#fff'
                       }}
                     />
-                    <Bar dataKey="total" name="Violations" fill="#e11d48" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="reports" name="Passenger Reports" stackId="a" fill="#0284c7" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="violations" name="Violations" stackId="a" fill="#e11d48" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
-              {/* Barangay Breakdown Table */}
+              {/* Barangay / Parada Breakdown Table */}
               <div className="border border-slate-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
                 <table className="w-full text-left text-xs text-slate-700">
                   <thead className="bg-slate-900 text-white font-bold sticky top-0">
                     <tr>
-                      <th className="px-3.5 py-2.5">Barangay (Tabaco City)</th>
-                      <th className="px-3.5 py-2.5 text-center">Total</th>
-                      <th className="px-3.5 py-2.5 text-center">Open</th>
-                      <th className="px-3.5 py-2.5 text-center">Settled</th>
-                      <th className="px-3.5 py-2.5 text-right">Fines (PHP)</th>
+                      <th className="px-3 py-2.5">Barangay / Parada</th>
+                      <th className="px-2.5 py-2.5 text-center">Reports</th>
+                      <th className="px-2.5 py-2.5 text-center">Violations</th>
+                      <th className="px-2.5 py-2.5 text-center">Total</th>
+                      <th className="px-3 py-2.5 text-right">Fines (PHP)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
-                    {barangayViolationsData.map((row) => (
-                      <tr key={row.barangay} className="hover:bg-slate-50">
-                        <td className="px-3.5 py-2 font-bold text-slate-900">{row.barangay}</td>
-                        <td className="px-3.5 py-2 text-center">
-                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700">
-                            {row.total}
-                          </span>
-                        </td>
-                        <td className="px-3.5 py-2 text-center font-semibold text-amber-700">{row.open}</td>
-                        <td className="px-3.5 py-2 text-center font-semibold text-emerald-700">{row.settled}</td>
-                        <td className="px-3.5 py-2 text-right font-mono font-bold text-slate-800">
-                          ₱{row.totalFines.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
+                    {barangayIncidentsData.map((row) => {
+                      const navigateToBarangayRecords = (targetTab: 'reports' | 'violations') => {
+                        try {
+                          sessionStorage.setItem('tabaco_trd_active_violation_tab', targetTab);
+                          sessionStorage.setItem('tabaco_trd_violation_search', row.barangay === 'Other / Unspecified Tabaco Area' ? '' : row.barangay);
+                        } catch { }
+                        setActiveModule('violation_entry');
+                        window.dispatchEvent(new CustomEvent('tabaco_switch_tab', {
+                          detail: {
+                            tab: targetTab,
+                            search: row.barangay === 'Other / Unspecified Tabaco Area' ? '' : row.barangay
+                          }
+                        }));
+                      };
+
+                      const defaultTab: 'reports' | 'violations' = row.violations > 0 && row.reports === 0 ? 'violations' : 'reports';
+
+                      return (
+                        <tr
+                          key={row.barangay}
+                          onClick={() => navigateToBarangayRecords(defaultTab)}
+                          className="hover:bg-slate-50 cursor-pointer transition-colors group"
+                          title={`Click to view ${row.barangay} reports & violations`}
+                        >
+                          <td className="px-3 py-2">
+                            <div className="font-bold text-slate-900 group-hover:text-rose-700 transition-colors">{row.barangay}</div>
+                            {row.parada !== '—' && (
+                              <div className="text-[10px] text-slate-400 truncate max-w-[160px]">{row.parada}</div>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigateToBarangayRecords('reports');
+                              }}
+                              className="font-semibold text-sky-700 hover:underline cursor-pointer"
+                            >
+                              {row.reports}
+                            </button>
+                          </td>
+                          <td className="px-2.5 py-2 text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigateToBarangayRecords('violations');
+                              }}
+                              className="font-semibold text-rose-700 hover:underline cursor-pointer"
+                            >
+                              {row.violations}
+                            </button>
+                          </td>
+                          <td className="px-2.5 py-2 text-center">
+                            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-900 text-white">
+                              {row.total}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-bold text-slate-800">
+                            ₱{row.totalFines.toFixed(2)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

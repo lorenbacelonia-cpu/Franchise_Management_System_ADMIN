@@ -92,7 +92,7 @@ export const DashboardAnalyticsSection: React.FC = () => {
       if (total === 0) {
         return [
           { name: 'Tricycle Units', value: 1, count: 0, color: '#10b981' },
-          { name: 'Pedicab Units', value: 1, count: 0, color: '#8b5cf6' },
+          { name: 'Pedicab Units', value: 1, count: 0, color: '#2563eb' },
         ];
       }
       return [
@@ -106,7 +106,7 @@ export const DashboardAnalyticsSection: React.FC = () => {
           name: 'Pedicabs',
           count: pedicabCount,
           value: pedicabCount,
-          color: '#8b5cf6', // violet-500
+          color: '#2563eb', // blue-600
         },
       ];
     }
@@ -150,7 +150,7 @@ export const DashboardAnalyticsSection: React.FC = () => {
     }
     const isPed = vehicleFilter === 'Pedicab';
     return [
-      { name: 'Active', count: activeUnits, value: activeUnits, color: isPed ? '#8b5cf6' : '#10b981' },
+      { name: 'Active', count: activeUnits, value: activeUnits, color: isPed ? '#2563eb' : '#10b981' },
       { name: 'Pending Renewal', count: pendingUnits, value: pendingUnits, color: isPed ? '#06b6d4' : '#f59e0b' },
       { name: 'Expired', count: expiredUnits, value: expiredUnits, color: isPed ? '#f43f5e' : '#ef4444' },
       {
@@ -309,7 +309,7 @@ export const DashboardAnalyticsSection: React.FC = () => {
                   <Bar dataKey="Tricycle Reg" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
                 )}
                 {(vehicleFilter === 'all' || vehicleFilter === 'Pedicab') && (
-                  <Bar dataKey="Pedicab Reg" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
+                  <Bar dataKey="Pedicab Reg" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
                 )}
                 <Bar dataKey="Renewals" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={vehicleFilter === 'all' ? 22 : 28} />
               </BarChart>

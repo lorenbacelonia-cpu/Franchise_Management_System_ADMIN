@@ -13,7 +13,6 @@ import {
   Eye,
   ChevronDown,
   ChevronUp,
-  Send,
   Users,
   Trash2,
   History,
@@ -72,7 +71,6 @@ export const ViolationEntryModal: React.FC = () => {
     deleteViolation,
     updateComplaintStatus,
     deleteComplaint,
-    addComplaintReply,
     currentAdmin,
   } = useFranchise();
 
@@ -110,6 +108,7 @@ export const ViolationEntryModal: React.FC = () => {
   });
   const [adminNotes, setAdminNotes] = useState<Record<string, string>>({});
   const [replyInput, setReplyInput] = useState('');
+  const [presetStatus, setPresetStatus] = useState<ComplaintStatus | null>(null);
   const [syncFeedback, setSyncFeedback] = useState<{ type: 'loading' | 'success'; message: string } | null>(null);
   const [deletingViolation, setDeletingViolation] = useState<any | null>(null);
   const [deletingComplaint, setDeletingComplaint] = useState<any | null>(null);
@@ -192,13 +191,20 @@ export const ViolationEntryModal: React.FC = () => {
     .filter(v => {
       const term = searchTerm.toLowerCase();
       if (!term) return true;
+      const matchedF = franchises.find(f =>
+        (f.cityPlateNumber && f.cityPlateNumber === v.cityPlateNumber) ||
+        (f.mtopNumber && f.mtopNumber === v.mtopNumber)
+      );
       return (
         (v.cityPlateNumber || '').toLowerCase().includes(term) ||
         (v.operatorName || '').toLowerCase().includes(term) ||
         (v.driverName || '').toLowerCase().includes(term) ||
         (v.violationType || '').toLowerCase().includes(term) ||
         (v.enforcerName || '').toLowerCase().includes(term) ||
-        (v.location || '').toLowerCase().includes(term)
+        (v.location || '').toLowerCase().includes(term) ||
+        (matchedF?.routeParada || '').toLowerCase().includes(term) ||
+        (matchedF?.driverAddress || '').toLowerCase().includes(term) ||
+        (matchedF?.operatorAddress || '').toLowerCase().includes(term)
       );
     })
     .filter(v => statusFilter === 'All' || v.status === statusFilter);
@@ -233,12 +239,19 @@ export const ViolationEntryModal: React.FC = () => {
     .filter(c => {
       const term = searchTerm.toLowerCase();
       if (!term) return true;
+      const matchedF = franchises.find(f =>
+        (f.cityPlateNumber && f.cityPlateNumber === c.cityPlateNumber) ||
+        (f.mtopNumber && f.mtopNumber === c.mtopNumber)
+      );
       return (
         (c.complainantName || '').toLowerCase().includes(term) ||
         (c.cityPlateNumber || '').toLowerCase().includes(term) ||
         (c.mtopNumber || '').toLowerCase().includes(term) ||
         (c.issueType || '').toLowerCase().includes(term) ||
-        (c.description || '').toLowerCase().includes(term)
+        (c.description || '').toLowerCase().includes(term) ||
+        (matchedF?.routeParada || '').toLowerCase().includes(term) ||
+        (matchedF?.driverAddress || '').toLowerCase().includes(term) ||
+        (matchedF?.operatorAddress || '').toLowerCase().includes(term)
       );
     })
     .filter(c => statusFilter === 'All' || c.status === statusFilter);
@@ -447,21 +460,6 @@ export const ViolationEntryModal: React.FC = () => {
     if (!remark) return;
     const nextStatus: ViolationStatus = currentStatus === 'Pending' ? 'Under Investigation' : currentStatus;
     await handleViolationStatusUpdate(violationId, nextStatus);
-  };
-
-  const handleSendReply = (complaintId: string) => {
-    if (!replyInput.trim()) return;
-    const targetComp = complaints.find(c => c.id === complaintId);
-    const wasPending = targetComp?.status === 'Pending';
-    addComplaintReply(complaintId, replyInput.trim());
-    setReplyInput('');
-    setSyncFeedback({
-      type: 'success',
-      message: wasPending
-        ? 'Reply sent & Report automatically placed [Under Investigation] on Mobile Citizen App!'
-        : 'Admin investigation reply synchronized with Mobile Citizen App!'
-    });
-    setTimeout(() => setSyncFeedback(null), 4000);
   };
 
   const switchTab = (tab: 'violations' | 'reports' | 'logs' | 'multiple_violations') => {
@@ -1351,106 +1349,88 @@ export const ViolationEntryModal: React.FC = () => {
                                       </div>
                                     </div>
 
-                                    {/* Citizen message details & respond thread */}
-                                    <div className="flex-1 bg-slate-50/70 p-4 rounded-xl border border-slate-200 space-y-3 shadow-sm">
+                                    {/* TRD Investigation & Report Notes (Same workflow as Violations) */}
+                                    <div className="flex-1 bg-slate-50/70 p-4 rounded-xl border border-slate-200 space-y-2.5 shadow-sm">
                                       <div>
                                         <span className="text-[10px] uppercase font-bold text-slate-400">Original Citizen Report:</span>
-                                        <p className="text-xs font-medium text-slate-800 mt-0.5 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                                        <p className="text-xs font-medium text-slate-800 mt-0.5 bg-white p-2.5 rounded-lg border border-slate-100">
                                           "{c.description}"
                                         </p>
                                       </div>
 
-                                      {/* Direct Investigation & Reply Box */}
-                                      <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                                          <label className="text-[11px] font-bold text-slate-700">
-                                            TRD Investigation Update / Official Reply to Passenger:
-                                          </label>
-                                          {c.status === 'Pending' && (
-                                            <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
-                                              Replying auto-marks as Under Investigation
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                          {[
-                                            'Your report is now Under Investigation. TRD has summoned the driver/operator for verification.',
-                                            'Please share any additional trip details or receipt photo to assist our investigation.',
-                                            'Investigation concluded: Violation confirmed and administrative sanction applied to the driver.',
-                                            'Case dismissed after TRD investigation due to insufficient supporting evidence.'
-                                          ].map((preset, idx) => {
-                                            const labels = [
-                                              'Summon Driver (Investigate)',
-                                              'Request Passenger Proof',
-                                              'Confirm & Penalize',
-                                              'Insufficient Proof'
-                                            ];
-                                            return (
-                                              <button
-                                                key={labels[idx]}
-                                                type="button"
-                                                onClick={() => setReplyInput(preset)}
-                                                className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white hover:bg-sky-50 text-slate-600 hover:text-sky-700 border border-slate-200 hover:border-sky-200 cursor-pointer transition-colors"
-                                              >
-                                                + {labels[idx]}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="flex gap-2">
-                                          <input
-                                            type="text"
-                                            value={replyInput}
-                                            onChange={e => setReplyInput(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleSendReply(c.id)}
-                                            placeholder="Type investigation update or official reply and press Enter…"
-                                            className="flex-1 p-2 text-[11px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-400 font-medium text-slate-800"
-                                          />
-                                          <button
-                                            type="button"
-                                            onClick={() => handleSendReply(c.id)}
-                                            className="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer transition-colors"
-                                          >
-                                            <Send className="h-3.5 w-3.5" />
-                                          </button>
-                                        </div>
+                                      <div className="flex items-center justify-between gap-2 pt-1">
+                                        <p className="text-xs font-bold text-slate-700">TRD Investigation &amp; Report Notes</p>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const note = (adminNotes[c.id] ?? c.adminRemarks ?? '').trim();
+                                            if (!note) return;
+                                            const targetStatus: ComplaintStatus = presetStatus || (c.status === 'Pending' ? 'Under Investigation' : c.status);
+                                            setPresetStatus(null);
+                                            updateComplaintStatus(c.id, targetStatus, note);
+                                            setSyncFeedback({
+                                              type: 'success',
+                                              message: `Investigation note saved & Report marked as [${targetStatus}] • Passenger Notified!`
+                                            });
+                                            setTimeout(() => setSyncFeedback(null), 4000);
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold cursor-pointer transition-colors"
+                                        >
+                                          Save Investigation Note
+                                        </button>
                                       </div>
 
-                                      {/* Message thread */}
-                                      {(c.chatMessages || []).length > 0 && (
-                                        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                                          {(c.chatMessages || []).map(msg => {
-                                            const msgImg = msg.image || (msg.sender !== 'admin' ? c.evidenceImage : undefined);
-                                            return (
-                                              <div
-                                                key={msg.id}
-                                                className={`flex ${msg.sender === 'admin' ? 'justify-end' : 'justify-start'
-                                                  }`}
-                                              >
-                                                <div
-                                                  className={`px-3 py-2 rounded-xl text-[11px] max-w-[85%] space-y-1.5 ${msg.sender === 'admin'
-                                                    ? 'bg-sky-600 text-white'
-                                                    : 'bg-slate-100 text-slate-700'
-                                                    }`}
-                                                >
-                                                  <p className="font-bold text-[10px] opacity-70">
-                                                    {msg.senderName}
-                                                  </p>
-                                                  <p className="whitespace-pre-wrap">{msg.message}</p>
-                                                  {msgImg && (
-                                                    <div className="mt-1 rounded-lg overflow-hidden border border-slate-300/50 bg-black/10">
-                                                      <img
-                                                        src={msgImg}
-                                                        alt={msg.filename || c.evidenceFilename || 'Proof'}
-                                                        className="max-h-36 w-full object-contain"
-                                                      />
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {[
+                                          {
+                                            label: 'Summon Driver (Investigate)',
+                                            text: 'Driver summoned to TRD office for report verification.',
+                                            status: 'Under Investigation' as ComplaintStatus
+                                          },
+                                          {
+                                            label: 'Reviewing Evidence',
+                                            text: 'Reviewing passenger report evidence & franchise records.',
+                                            status: 'Under Investigation' as ComplaintStatus
+                                          },
+                                          {
+                                            label: 'Confirm & Penalize (Resolve)',
+                                            text: 'Investigation concluded — violation confirmed and sanction applied.',
+                                            status: 'Resolved' as ComplaintStatus
+                                          },
+                                          {
+                                            label: 'Insufficient Proof (Dismiss)',
+                                            text: 'Dismissed after TRD investigation — insufficient supporting evidence.',
+                                            status: 'Dismissed' as ComplaintStatus
+                                          }
+                                        ].map((preset) => (
+                                          <button
+                                            key={preset.label}
+                                            type="button"
+                                            onClick={() => {
+                                              setAdminNotes(prev => ({ ...prev, [c.id]: preset.text }));
+                                              setPresetStatus(preset.status);
+                                            }}
+                                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 cursor-pointer transition-colors"
+                                          >
+                                            + {preset.label}
+                                          </button>
+                                        ))}
+                                      </div>
+
+                                      <textarea
+                                        rows={3}
+                                        value={adminNotes[c.id] ?? (c.adminRemarks || '')}
+                                        onChange={e =>
+                                          setAdminNotes(prev => ({ ...prev, [c.id]: e.target.value }))
+                                        }
+                                        placeholder="Record TRD investigation findings, hearing schedule, or resolution remarks..."
+                                        className="w-full p-2.5 text-[11px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 font-medium text-slate-800 resize-none shadow-2xs"
+                                      />
+                                      {c.adminRemarks && (
+                                        <p className="text-[10px] text-slate-400">
+                                          <span className="font-semibold">Recorded remark:</span>{' '}
+                                          {c.adminRemarks}
+                                        </p>
                                       )}
                                     </div>
                                   </div>

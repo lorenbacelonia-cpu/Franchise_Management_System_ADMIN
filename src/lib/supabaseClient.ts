@@ -1109,18 +1109,16 @@ export async function updateViolationStatusInSupabase(
       status
     });
 
-    if (details?.reportedBy) {
-      await sendMobileNotificationInSupabase({
-        recipient_type: 'passenger',
-        recipient_username: details.reportedBy,
-        title: `Report Status: ${status}`,
-        message: `Your violation report for plate ${details?.plateNumber || ''} is now marked as [${status}].`,
-        record_type: 'violation',
-        record_id: violationId,
-        plate_number: details?.plateNumber,
-        status
-      });
-    }
+    await sendMobileNotificationInSupabase({
+      recipient_type: 'passenger',
+      recipient_username: details?.reportedBy || 'all',
+      title,
+      message: msg,
+      record_type: 'violation',
+      record_id: violationId,
+      plate_number: details?.plateNumber,
+      status
+    });
   } catch (e) {
     console.warn('Mobile notification notice:', e);
   }
